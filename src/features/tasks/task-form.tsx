@@ -1,0 +1,272 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { KIND_META } from "@/components/app/bits";
+import { Panel } from "@/components/app/bits";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type { TaskKind } from "@/db/schema";
+import { useAction } from "@/lib/use-action";
+import { cn } from "@/lib/utils";
+import { createTask, deleteTask, updateTask } from "@/server/actions/tasks";
+
+type Audience = "clan" | "selected";
+
+export type TaskFormValues = {
+  id: string;
+  title: string;
+  kind: TaskKind;
+  dueDate: string | null;
+  estimateHours: number | null;
+  points: number;
+  resourceUrl: string | null;
+  brief: string | null;
+  deliverable: string | null;
+  audience: Audience;
+  menteeIds: string[];
+};
+
+const KINDS = Object.keys(KIND_META) as TaskKind[];
+
+export function TaskForm({
+  clanId,
+  mentees,
+  task,
+}: {
+  clanId: string;
+  mentees: { id: string; name: string }[];
+  task?: TaskFormValues;
+}) {
+  const router = useRouter();
+  const [pending, act] = useAction();
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [kind, setKind] = useState<TaskKind>(task?.kind ?? "assignment");
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
+  const [estimate, setEstimate] = useState(task?.estimateHours != null ? String(task.estimateHours) : "");
+  const [points, setPoints] = useState(String(task?.points ?? 10));
+  const [resourceUrl, setResourceUrl] = useState(task?.resourceUrl ?? "");
+  const [brief, setBrief] = useState(task?.brief ?? "");
+  const [deliverable, setDeliverable] = useState(task?.deliverable ?? "");
+  const [audience, setAudience] = useState<Audience>(task?.audience ?? "clan");
+  const [picked, setPicked] = useState<Set<string>>(new Set(task?.menteeIds ?? []));
+
+  function toggle(id: string, on: boolean) {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const input = {
+      title,
+      kind,
+      dueDate: dueDate || undefined,
+      estimateHours: estimate.trim() === "" ? null : Number(estimate),
+      points: Number(points),
+      resourceUrl,
+      brief,
+      deliverable,
+      audience,
+      menteeIds: audience === "selected" ? [...picked] : [],
+    };
+    if (task) {
+      act(() => updateTask({ ...input, taskId: task.id }), { onSuccess: () => router.push(`/tasks/${task.id}`) });
+    } else {
+      act(() => createTask({ ...input, clanId }), { onSuccess: (data) => router.push(`/tasks/${data.id}`) });
+    }
+  }
+
+  function remove() {
+    if (!task) return;
+    act(() => deleteTask(task.id), { onSuccess: () => router.push("/tasks") });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-6">
+      <Panel bodyClassName="space-y-6 p-5 sm:p-6">
+        <div className="space-y-2">
+          <Label htmlFor="title">Title</Label>
+          <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={140} />
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="kind">Kind</Label>
+            <Select value={kind} onValueChange={(v) => setKind(v as TaskKind)}>
+              <SelectTrigger id="kind" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {KINDS.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {KIND_META[k].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="due">Due date</Label>
+            <Input id="due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="estimate">Estimate in hours</Label>
+            <Input
+              id="estimate"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={500}
+              step="0.5"
+              value={estimate}
+              onChange={(e) => setEstimate(e.target.value)}
+              placeholder="Optional"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="points">Points</Label>
+            <Input
+              id="points"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={1000}
+              step={1}
+              value={points}
+              onChange={(e) => setPoints(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="resource">Resource link</Label>
+          <Input
+            id="resource"
+            type="url"
+            value={resourceUrl}
+            onChange={(e) => setResourceUrl(e.target.value)}
+            placeholder="https://"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="brief">Brief</Label>
+          <Textarea id="brief" value={brief} onChange={(e) => setBrief(e.target.value)} rows={8} maxLength={8000} />
+          <p className="text-sm text-muted-foreground">
+            Put each step on its own line starting with - to show it as a list.
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="deliverable">What they hand in</Label>
+          <Input
+            id="deliverable"
+            value={deliverable}
+            onChange={(e) => setDeliverable(e.target.value)}
+            maxLength={600}
+            placeholder="A link to the repository and a short note"
+          />
+        </div>
+      </Panel>
+
+      <Panel title="Who gets this task" bodyClassName="space-y-4 p-5 sm:p-6">
+        <RadioGroup value={audience} onValueChange={(v) => setAudience(v as Audience)} className="gap-3">
+          <div className="flex items-start gap-3">
+            <RadioGroupItem id="aud-clan" value="clan" className="mt-0.5" />
+            <Label htmlFor="aud-clan" className="block cursor-pointer font-medium">
+              Whole clan
+              <span className="mt-0.5 block text-sm font-normal text-muted-foreground">
+                Every mentee, including people who join later.
+              </span>
+            </Label>
+          </div>
+          <div className="flex items-start gap-3">
+            <RadioGroupItem id="aud-selected" value="selected" className="mt-0.5" />
+            <Label htmlFor="aud-selected" className="block cursor-pointer font-medium">
+              Pick mentees
+              <span className="mt-0.5 block text-sm font-normal text-muted-foreground">
+                Only the people you choose below.
+              </span>
+            </Label>
+          </div>
+        </RadioGroup>
+
+        {audience === "selected" ? (
+          mentees.length === 0 ? (
+            <p className="text-sm text-muted-foreground">There are no mentees in this clan yet.</p>
+          ) : (
+            <fieldset className="rounded-xl border">
+              <legend className="sr-only">Mentees</legend>
+              <ul className="max-h-72 divide-y overflow-y-auto">
+                {mentees.map((m) => (
+                  <li key={m.id}>
+                    <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/60">
+                      <Checkbox checked={picked.has(m.id)} onCheckedChange={(v) => toggle(m.id, v === true)} />
+                      <span className="text-ink">{m.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t px-4 py-2 text-xs text-muted-foreground tabular">{picked.size} selected</p>
+            </fieldset>
+          )
+        ) : null}
+      </Panel>
+
+      <div className={cn("flex flex-wrap items-center gap-3", task ? "justify-between" : "justify-end")}>
+        {task ? (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="outline" className="text-late hover:text-late" disabled={pending}>
+                Delete task
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete this task?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Deleting it also removes every mentee&apos;s progress and submissions for it.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep task</AlertDialogCancel>
+                <AlertDialogAction onClick={remove}>Delete task</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
+        <div className="flex items-center gap-2">
+          <Link href={task ? `/tasks/${task.id}` : "/tasks"} className={buttonVariants({ variant: "ghost" })}>
+            Cancel
+          </Link>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Saving" : task ? "Save changes" : "Assign task"}
+          </Button>
+        </div>
+      </div>
+    </form>
+  );
+}
