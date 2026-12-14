@@ -1,0 +1,340 @@
+import Link from "next/link";
+import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
+import { EmptyState, KIND_META, KindIcon, Panel, StatusPill, bucketTone } from "@/components/app/bits";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  addDays,
+  dayKey,
+  dueLabel,
+  formatClock,
+  formatLongDay,
+  formatMeetingTime,
+  fromDayKey,
+  timeAgo,
+  today,
+  weekOf,
+  zonedToDate,
+} from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import type { Viewer } from "@/server/session";
+import { getMenteeWork, summarize, type MenteeWorkItem } from "@/server/queries/mentee";
+import { getAnnouncements, getLogCounts, getMeetingsBetween, getUpcomingMeetings } from "@/server/queries/shared";
+import { BUCKET_LABEL, type Bucket } from "@/server/queries/stats";
+
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+const count = (n: number) => (n < WORDS.length ? WORDS[n] : String(n));
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** The sentence at the top of the page. Says what matters most right now. */
+function headline(work: MenteeWorkItem[], s: ReturnType<typeof summarize>, week: string[]) {
+  const dueThisWeek = work.filter(
+    (w) => (w.bucket === "todo" || w.bucket === "again") && w.dueDate && w.dueDate >= week[0] && w.dueDate <= week[6],
+  ).length;
+  const next = s.nextUp?.title;
+  if (s.counts.again > 0)
+    return `${count(s.counts.again)} ${plural(s.counts.again, "task needs", "tasks need")} another look. Start with ${next}.`;
+  if (s.overdue > 0)
+    return `${count(s.overdue)} ${plural(s.overdue, "task is", "tasks are")} overdue. Start with ${next}.`;
+  if (dueThisWeek > 0) return `${count(dueThisWeek)} due this week. ${next} comes first.`;
+  if (next) return `Nothing due this week. Keep going on ${next}.`;
+  if (s.counts.waiting > 0)
+    return `You're all caught up. ${count(s.counts.waiting)} ${plural(s.counts.waiting, "task is", "tasks are")} with your mentor.`;
+  if (s.total === 0) return "No tasks yet. Your mentors will add them here.";
+  return "Everything's done. Your mentors will add the next tasks here.";
+}
+
+export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNullable<Viewer["clan"]> } }) {
+  const { clan, user } = viewer;
+  const todayKey = today();
+  const week = weekOf(todayKey);
+  const weekStart = zonedToDate(`${week[0]}T00:00`);
+  const weekEnd = zonedToDate(`${addDays(week[6], 1)}T00:00`);
+
+  const [work, weekMeetings, upcoming, posts] = await Promise.all([
+    getMenteeWork(clan.id, user.id),
+    getMeetingsBetween(clan.id, weekStart, weekEnd),
+    getUpcomingMeetings(clan.id, 1),
+    getAnnouncements(clan.id, 3),
+  ]);
+  const s = summarize(work);
+  const logCounts = await getLogCounts(s.nextUp ? [s.nextUp.id] : []);
+  const queue = work.filter((w) => w.bucket !== "done").slice(0, 8);
+  const nextMeeting = upcoming[0];
+
+  return (
+    <div className="space-y-8">
+      <section>
+        <p className="text-sm text-muted-foreground">
+          {formatLongDay(todayKey)} · Hi {user.name.split(" ")[0]}
+        </p>
+        <h1 className="mt-2 max-w-[24ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
+          {headline(work, s, week)}
+        </h1>
+      </section>
+
+      <WeekStrip week={week} todayKey={todayKey} work={work} meetings={weekMeetings} />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-6">
+          {s.nextUp ? <NextUp item={s.nextUp} logged={logCounts.get(s.nextUp.id) ?? 0} todayKey={todayKey} /> : null}
+
+          <Panel
+            title="Your queue"
+            action={
+              <Link href="/tasks" className="text-sm font-medium text-pine hover:underline">
+                All tasks
+              </Link>
+            }
+          >
+            {queue.length === 0 ? (
+              <EmptyState title="Your queue is empty">
+                New tasks from your mentors land here with their due dates.
+              </EmptyState>
+            ) : (
+              <ul className="divide-y">
+                {queue.map((w) => (
+                  <li key={w.id}>
+                    <Link
+                      href={`/assignments/${w.id}`}
+                      className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/60"
+                    >
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                        <KindIcon kind={w.kind} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium text-ink">{w.title}</span>
+                        <span className="block text-sm text-muted-foreground">{KIND_META[w.kind].label}</span>
+                      </span>
+                      <StatusPill status={w.status} className="hidden sm:inline-flex" />
+                      <span
+                        className={cn(
+                          "w-28 shrink-0 text-right text-sm tabular",
+                          w.overdue ? "font-medium text-late" : "text-muted-foreground",
+                        )}
+                      >
+                        {w.bucket === "waiting" ? "In review" : (dueLabel(w.dueDate, todayKey) ?? "No due date")}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+
+        <aside className="space-y-6">
+          <StatusRail counts={s.counts} points={s.points} />
+
+          <Panel title="Next session">
+            {nextMeeting ? (
+              <div className="space-y-2 px-5 py-4">
+                <p className="font-medium text-ink">{nextMeeting.title}</p>
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CalendarDays className="size-4" /> {formatMeetingTime(nextMeeting.startsAt)}
+                </p>
+                {nextMeeting.location ? (
+                  <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <MapPin className="mt-0.5 size-4 shrink-0" />
+                    {/^https?:\/\//.test(nextMeeting.location) ? (
+                      <a href={nextMeeting.location} target="_blank" rel="noreferrer" className="truncate text-pine hover:underline">
+                        Join link
+                      </a>
+                    ) : (
+                      <span>{nextMeeting.location}</span>
+                    )}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="px-5 py-4 text-sm text-muted-foreground">No session scheduled yet.</p>
+            )}
+          </Panel>
+
+          {posts.length > 0 ? (
+            <Panel
+              title="From your mentors"
+              action={
+                <Link href="/announcements" className="text-sm font-medium text-pine hover:underline">
+                  View all
+                </Link>
+              }
+            >
+              <ul className="divide-y">
+                {posts.map((p) => (
+                  <li key={p.id} className="px-5 py-3.5">
+                    <p className="text-sm font-medium text-ink">{p.title}</p>
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.body}</p>
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {p.authorName ?? "A mentor"} · {timeAgo(p.createdAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------------ */
+
+function WeekStrip({
+  week,
+  todayKey,
+  work,
+  meetings,
+}: {
+  week: string[];
+  todayKey: string;
+  work: MenteeWorkItem[];
+  meetings: { id: string; title: string; startsAt: Date }[];
+}) {
+  return (
+    <section aria-label="This week" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <ol className="grid min-w-[720px] grid-cols-7 overflow-hidden rounded-2xl border bg-card">
+        {week.map((day, i) => {
+          const isToday = day === todayKey;
+          const isPast = day < todayKey;
+          const due = work.filter((w) => w.dueDate === day && w.bucket !== "done");
+          const sessions = meetings.filter((m) => dayKey(m.startsAt) === day);
+          const date = fromDayKey(day);
+          return (
+            <li
+              key={day}
+              style={{ animationDelay: `${i * 40}ms` }}
+              className={cn(
+                "animate-rise relative min-h-[132px] border-r p-3 last:border-r-0",
+                isToday && "bg-pine-wash",
+                isPast && !isToday && "bg-muted/40",
+              )}
+            >
+              <div className="flex items-baseline justify-between">
+                <span className={cn("text-xs", isToday ? "font-semibold text-pine-deep" : "text-muted-foreground")}>
+                  {isToday ? "Today" : date.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })}
+                </span>
+                <span
+                  className={cn(
+                    "font-heading text-xl font-semibold tabular",
+                    isToday ? "text-pine-deep" : isPast ? "text-muted-foreground/70" : "text-ink",
+                  )}
+                >
+                  {date.getUTCDate()}
+                </span>
+              </div>
+              <ul className="mt-2.5 space-y-1.5">
+                {sessions.map((m) => (
+                  <li key={m.id}>
+                    <Link
+                      href="/attendance"
+                      className="block truncate rounded-md bg-iris px-2 py-1 text-xs font-medium text-iris-ink hover:brightness-95"
+                      title={m.title}
+                    >
+                      {formatClock(m.startsAt)} {m.title}
+                    </Link>
+                  </li>
+                ))}
+                {due.map((w) => (
+                  <li key={w.id}>
+                    <Link
+                      href={`/assignments/${w.id}`}
+                      title={w.title}
+                      className={cn(
+                        "block truncate rounded-md px-2 py-1 text-xs font-medium hover:brightness-95",
+                        w.overdue ? "bg-late text-white" : bucketTone(w.bucket),
+                      )}
+                    >
+                      {w.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function NextUp({ item, logged, todayKey }: { item: MenteeWorkItem; logged: number; todayKey: string }) {
+  const due = dueLabel(item.dueDate, todayKey);
+  return (
+    <section className="relative overflow-hidden rounded-2xl bg-pine p-6 text-primary-foreground sm:p-7">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-primary-foreground/75">
+        <span className="inline-flex items-center gap-1.5">
+          <KindIcon kind={item.kind} className="size-4" /> {KIND_META[item.kind].label}
+        </span>
+        {due ? (
+          <span className={cn(item.overdue && "rounded-full bg-white px-2 py-0.5 font-medium text-late")}>{due}</span>
+        ) : null}
+        {item.bucket === "again" ? (
+          <span className="rounded-full bg-coral px-2 py-0.5 font-medium text-coral-ink">Needs another look</span>
+        ) : null}
+      </div>
+      <h2 className="mt-3 max-w-[30ch] text-[1.65rem] leading-tight font-semibold tracking-[-0.02em]">{item.title}</h2>
+      <p className="mt-2 text-sm text-primary-foreground/75">
+        {[
+          item.estimateHours ? `About ${item.estimateHours} h` : null,
+          `${item.points} points`,
+          logged ? `progress logged on ${logged} ${logged === 1 ? "day" : "days"}` : "no progress logged yet",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link
+          href={`/assignments/${item.id}`}
+          className={cn(buttonVariants({ size: "lg" }), "bg-white text-pine-deep hover:bg-white/90")}
+        >
+          {item.status === "todo" ? "Start task" : "Continue"}
+        </Link>
+        <Link
+          href={`/assignments/${item.id}#log`}
+          className={cn(buttonVariants({ size: "lg", variant: "ghost" }), "text-primary-foreground hover:bg-white/10 hover:text-white")}
+        >
+          Log today&apos;s progress
+        </Link>
+      </div>
+      {/* Echo of the brand mark: steps climbing off the edge of the card. */}
+      <svg viewBox="0 0 200 120" className="pointer-events-none absolute -right-6 -bottom-6 h-36 text-white/[0.07]" aria-hidden>
+        <path d="M0 110h60V70h60V30h80" fill="none" stroke="currentColor" strokeWidth="22" strokeLinejoin="round" />
+      </svg>
+    </section>
+  );
+}
+
+function StatusRail({ counts, points }: { counts: Record<Bucket, number>; points: number }) {
+  const order: Bucket[] = ["todo", "waiting", "again", "done"];
+  const hints: Record<Bucket, string> = {
+    todo: "Ready to work on",
+    waiting: "Waiting for feedback",
+    again: "Feedback to act on",
+    done: "Approved by a mentor",
+  };
+  return (
+    <Panel title="Where things stand">
+      <ul className="divide-y">
+        {order.map((b) => (
+          <li key={b}>
+            <Link href={`/tasks?show=${b}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-muted/60">
+              <span className={cn("grid size-9 place-items-center rounded-lg font-heading text-lg font-semibold tabular", bucketTone(b))}>
+                {counts[b]}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-ink">{BUCKET_LABEL[b]}</span>
+                <span className="block text-xs text-muted-foreground">{hints[b]}</span>
+              </span>
+              <ArrowUpRight className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center justify-between border-t px-5 py-3 text-sm">
+        <span className="text-muted-foreground">Points earned</span>
+        <span className="font-heading text-lg font-semibold text-ink tabular">{points}</span>
+      </div>
+    </Panel>
+  );
+}

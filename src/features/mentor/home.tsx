@@ -1,0 +1,235 @@
+import Link from "next/link";
+import { CalendarDays } from "lucide-react";
+import { Avatar, EmptyState, Panel, Stat } from "@/components/app/bits";
+import { buttonVariants } from "@/components/ui/button";
+import { addDays, formatLongDay, formatMeetingTime, formatShortDate, timeAgo, today, weekOf } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { getClanAttendanceRate, getMenteeRoster, getRecentActivity, getReviewQueue, getTaskBoard } from "@/server/queries/mentor";
+import { getUpcomingMeetings } from "@/server/queries/shared";
+import { formatPercent, standingOf } from "@/server/queries/stats";
+import type { Viewer } from "@/server/session";
+import type { ActivityKind } from "@/db/schema";
+
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+const count = (n: number) => (n < WORDS.length ? WORDS[n] : String(n));
+/** Request-time cutoff; server components render once per request. */
+const msAgo = (ms: number) => Date.now() - ms;
+
+const VERB: Record<ActivityKind, string> = {
+  comment: "commented on",
+  started: "started",
+  submitted: "sent for review",
+  approved: "approved",
+  changes_requested: "asked for changes on",
+};
+
+export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNullable<Viewer["clan"]> } }) {
+  const { clan } = viewer;
+  const todayKey = today();
+  const week = weekOf(todayKey);
+
+  const [queue, roster, board, upcoming, recent, avgAttendance] = await Promise.all([
+    getReviewQueue(clan.id),
+    getMenteeRoster(clan.id),
+    getTaskBoard(clan.id),
+    getUpcomingMeetings(clan.id, 2),
+    getRecentActivity(clan.id, 10),
+    getClanAttendanceRate(clan.id),
+  ]);
+
+  const behind = roster.filter((r) => r.overdue > 0).sort((a, b) => b.overdue - a.overdue);
+  const quietCutoff = msAgo(5 * 86_400_000);
+  const quiet = roster.filter((r) => r.overdue === 0 && (!r.lastActiveAt || r.lastActiveAt.getTime() < quietCutoff));
+  const attention = [...behind, ...quiet].slice(0, 6);
+  const dueThisWeek = board.filter((t) => t.dueDate && t.dueDate >= week[0] && t.dueDate <= week[6]);
+  const overdueTotal = roster.reduce((n, r) => n + r.overdue, 0);
+
+  const sentence =
+    roster.length === 0
+      ? "Add your mentees to get started."
+      : queue.length > 0
+        ? `${count(queue.length)} ${queue.length === 1 ? "submission is" : "submissions are"} waiting for your review.`
+        : behind.length > 0
+          ? `${count(behind.length)} ${behind.length === 1 ? "mentee is" : "mentees are"} behind. Check in with them.`
+          : "Everyone is on track. Nothing is waiting on you.";
+
+  return (
+    <div className="space-y-8">
+      <section>
+        <p className="text-sm text-muted-foreground">
+          {formatLongDay(todayKey)}, {clan.name}
+        </p>
+        <h1 className="mt-2 max-w-[26ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
+          {sentence}
+        </h1>
+        {roster.length === 0 ? (
+          <Link href="/people" className={cn(buttonVariants({ size: "lg" }), "mt-5")}>
+            Add mentees
+          </Link>
+        ) : null}
+      </section>
+
+      <section className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-2xl border bg-card px-6 py-5 md:grid-cols-4">
+        <Stat label="Mentees" value={roster.length} />
+        <Stat label="Waiting for review" value={queue.length} hint={queue[0]?.submittedAt ? `Oldest sent ${timeAgo(queue[0].submittedAt)}` : undefined} />
+        <Stat label="Overdue tasks" value={<span className={overdueTotal ? "text-late" : undefined}>{overdueTotal}</span>} hint={`Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`} />
+        <Stat label="Attendance" value={formatPercent(avgAttendance)} hint="Late counts, excused is left out" />
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-6">
+          <Panel
+            title="Waiting for review"
+            action={
+              queue.length > 0 ? (
+                <Link href="/reviews" className="text-sm font-medium text-pine hover:underline">
+                  All reviews
+                </Link>
+              ) : null
+            }
+          >
+            {queue.length === 0 ? (
+              <EmptyState title="Nothing to review">When a mentee sends work for review it shows up here.</EmptyState>
+            ) : (
+              <ul className="divide-y">
+                {queue.slice(0, 5).map((r) => (
+                  <li key={r.id} className="flex items-center gap-3 px-5 py-3.5">
+                    <Avatar name={r.menteeName} image={r.menteeImage} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink">{r.taskTitle}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {r.menteeName}, sent {r.submittedAt ? timeAgo(r.submittedAt) : "recently"}
+                      </p>
+                    </div>
+                    <Link href={`/assignments/${r.id}`} className={buttonVariants({ size: "sm" })}>
+                      Review
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel title="Needs a check-in">
+            {attention.length === 0 ? (
+              <EmptyState title="No one is falling behind">
+                Mentees with overdue tasks or no activity for five days show up here.
+              </EmptyState>
+            ) : (
+              <ul className="divide-y">
+                {attention.map((r) => {
+                  const standing = standingOf(r.overdue);
+                  return (
+                    <li key={r.id}>
+                      <Link href={`/people/${r.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/60">
+                        <Avatar name={r.name} image={r.image} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-ink">{r.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {r.lastActiveAt ? `Last active ${timeAgo(r.lastActiveAt)}` : "No activity yet"}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                            standing.tone === "good" ? "bg-muted text-muted-foreground" : standing.tone === "warn" ? "bg-butter text-butter-ink" : "bg-coral text-coral-ink",
+                          )}
+                        >
+                          {r.overdue > 0 ? standing.label : "Quiet for 5+ days"}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel title="Recent activity">
+            {recent.length === 0 ? (
+              <EmptyState title="No activity yet">Starts, submissions and comments from your clan appear here.</EmptyState>
+            ) : (
+              <ul className="divide-y">
+                {recent.map((a) => (
+                  <li key={a.id}>
+                    <Link href={`/assignments/${a.assignmentId}`} className="flex items-start gap-3 px-5 py-3 hover:bg-muted/60">
+                      <Avatar name={a.authorName ?? "Someone"} image={a.authorImage} size="sm" className="mt-0.5" />
+                      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                        <span className="font-medium text-ink">{a.authorName ?? "Someone"}</span> {VERB[a.kind]}{" "}
+                        <span className="text-ink">{a.taskTitle}</span>
+                        {a.kind !== "submitted" && a.kind !== "started" && a.authorName !== a.menteeName ? ` for ${a.menteeName}` : ""}
+                      </p>
+                      <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(a.createdAt)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+
+        <aside className="space-y-6">
+          <Panel title="Coming up">
+            {upcoming.length === 0 ? (
+              <div className="px-5 py-4 text-sm text-muted-foreground">
+                No session scheduled.{" "}
+                <Link href="/attendance" className="font-medium text-pine hover:underline">
+                  Schedule one
+                </Link>
+              </div>
+            ) : (
+              <ul className="divide-y">
+                {upcoming.map((m) => (
+                  <li key={m.id} className="space-y-1 px-5 py-3.5">
+                    <p className="text-sm font-medium text-ink">{m.title}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <CalendarDays className="size-3.5" /> {formatMeetingTime(m.startsAt)}
+                    </p>
+                    <Link href={`/attendance/${m.id}`} className="inline-block pt-1 text-sm font-medium text-pine hover:underline">
+                      Take register
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel
+            title="Due this week"
+            action={
+              <Link href="/tasks/new" className="text-sm font-medium text-pine hover:underline">
+                New task
+              </Link>
+            }
+          >
+            {dueThisWeek.length === 0 ? (
+              <p className="px-5 py-4 text-sm text-muted-foreground">
+                Nothing due between {formatShortDate(week[0])} and {formatShortDate(addDays(week[0], 6))}.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {dueThisWeek.map((t) => (
+                  <li key={t.id}>
+                    <Link href={`/tasks/${t.id}`} className="block px-5 py-3 hover:bg-muted/60">
+                      <p className="truncate text-sm font-medium text-ink">{t.title}</p>
+                      <div className="mt-2 flex items-center gap-3">
+                        <div className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                          <span className="bg-butter-ink/55" style={{ width: `${t.assigned ? (t.counts.done / t.assigned) * 100 : 0}%` }} />
+                          <span className="bg-iris-ink/55" style={{ width: `${t.assigned ? (t.counts.waiting / t.assigned) * 100 : 0}%` }} />
+                        </div>
+                        <span className="shrink-0 text-xs text-muted-foreground tabular">
+                          {t.counts.done}/{t.assigned} done
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">Due {formatShortDate(t.dueDate!)}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </aside>
+      </div>
+    </div>
+  );
+}
