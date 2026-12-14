@@ -1,0 +1,142 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { assignment, clan, CLAN_ROLES, invite, membership, task, user } from "@/db/schema";
+import { APP_NAME, appUrl } from "@/lib/brand";
+import { sendEmail } from "@/lib/email";
+import { newToken } from "@/lib/id";
+import { run, UserError, zId } from "@/server/action-utils";
+import { joinClan } from "@/server/membership";
+import { ACTIVE_CLAN_COOKIE, assertClanRole, assertSignedIn } from "@/server/session";
+
+const emailSchema = z.string().email();
+
+export type InviteOutcome = {
+  added: string[];
+  invited: { email: string; link: string; emailed: boolean }[];
+  alreadyIn: string[];
+  invalid: string[];
+};
+
+/**
+ * Adds people by email. Anyone with an account joins straight away; everyone
+ * else gets an invite that turns into a membership when they sign up.
+ */
+export async function inviteToClan(input: { clanId: string; emails: string; role: (typeof CLAN_ROLES)[number] }) {
+  return run(async (): Promise<InviteOutcome> => {
+    const clanId = zId.parse(input.clanId);
+    const role = z.enum(CLAN_ROLES).parse(input.role);
+    const { user: inviter } = await assertClanRole(clanId, ["mentor"]);
+
+    const raw = input.emails
+      .split(/[\s,;]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const emails = [...new Set(raw)];
+    if (emails.length === 0) throw new UserError("Add at least one email address.");
+    if (emails.length > 100) throw new UserError("Add up to 100 emails at a time.");
+
+    const [target] = await db.select({ name: clan.name }).from(clan).where(eq(clan.id, clanId));
+    const outcome: InviteOutcome = { added: [], invited: [], alreadyIn: [], invalid: [] };
+
+    for (const email of emails) {
+      if (!emailSchema.safeParse(email).success) {
+        outcome.invalid.push(email);
+        continue;
+      }
+      const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+      if (existing) {
+        const { created } = await joinClan(clanId, existing.id, role);
+        (created ? outcome.added : outcome.alreadyIn).push(email);
+        continue;
+      }
+
+      const [pending] = await db
+        .select()
+        .from(invite)
+        .where(and(eq(invite.clanId, clanId), eq(invite.email, email)));
+      let token = pending?.token;
+      if (pending) {
+        await db
+          .update(invite)
+          .set({ role, acceptedAt: null, invitedById: inviter.id })
+          .where(eq(invite.id, pending.id));
+      } else {
+        token = newToken();
+        await db.insert(invite).values({ clanId, email, role, token, invitedById: inviter.id });
+      }
+      const link = appUrl(`/invite/${token}`);
+      const { sent } = await sendEmail({
+        to: email,
+        subject: `${inviter.name} added you to ${target?.name ?? "a clan"} on ${APP_NAME}`,
+        text: `Assalam o Alaikum,\n\n${inviter.name} added you to ${target?.name} as a ${role}.\n\nCreate your account with this email address to see your tasks and sessions:\n${link}\n`,
+      });
+      outcome.invited.push({ email, link, emailed: sent });
+    }
+    return outcome;
+  });
+}
+
+export async function revokeInvite(inviteId: string) {
+  return run(async () => {
+    const [row] = await db.select().from(invite).where(eq(invite.id, zId.parse(inviteId)));
+    if (!row) throw new UserError("That invite was already removed.");
+    await assertClanRole(row.clanId, ["mentor"]);
+    await db.delete(invite).where(eq(invite.id, row.id));
+    return null;
+  }, "Invite removed");
+}
+
+/** Removes someone from a clan, along with their task history in it. */
+export async function removeMember(membershipId: string) {
+  return run(async () => {
+    const [row] = await db.select().from(membership).where(eq(membership.id, zId.parse(membershipId)));
+    if (!row) throw new UserError("They're no longer in this clan.");
+    await assertClanRole(row.clanId, ["mentor"]);
+
+    const clanTasks = db.select({ id: task.id }).from(task).where(eq(task.clanId, row.clanId));
+    await db
+      .delete(assignment)
+      .where(and(eq(assignment.menteeId, row.userId), inArray(assignment.taskId, clanTasks)));
+    await db.delete(membership).where(eq(membership.id, row.id));
+    return null;
+  }, "Removed from clan");
+}
+
+export async function changeMemberRole(input: { membershipId: string; role: (typeof CLAN_ROLES)[number] }) {
+  return run(async () => {
+    const role = z.enum(CLAN_ROLES).parse(input.role);
+    const [row] = await db.select().from(membership).where(eq(membership.id, zId.parse(input.membershipId)));
+    if (!row) throw new UserError("They're no longer in this clan.");
+    const { user: actor } = await assertClanRole(row.clanId, ["mentor"]);
+    if (row.userId === actor.id && role === "mentee") {
+      throw new UserError("Ask another mentor to change your own role.");
+    }
+    await db.update(membership).set({ role }).where(eq(membership.id, row.id));
+    return null;
+  }, "Role updated");
+}
+
+/** Used from an invite link by someone who is already signed in. */
+export async function acceptInvite(token: string) {
+  return run(async () => {
+    const current = await assertSignedIn();
+    const [row] = await db.select().from(invite).where(eq(invite.token, z.string().min(10).parse(token)));
+    if (!row) throw new UserError("This invite link is no longer valid. Ask your mentor for a new one.");
+    await joinClan(row.clanId, current.id, row.role);
+    if (!row.acceptedAt) {
+      await db.update(invite).set({ acceptedAt: new Date() }).where(eq(invite.id, row.id));
+    }
+    (await cookies()).set(ACTIVE_CLAN_COOKIE, row.clanId, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+    return { clanId: row.clanId };
+  }, "You're in");
+}
