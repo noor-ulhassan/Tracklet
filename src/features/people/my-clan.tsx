@@ -5,7 +5,9 @@ import { getClanInfo } from "@/server/queries/people";
 import { getClanMembers } from "@/server/queries/mentor";
 
 export async function MyClan({ viewer }: { viewer: Viewer & { clan: NonNullable<Viewer["clan"]> } }) {
-  const [info, members] = await Promise.all([getClanInfo(viewer.clan.id), getClanMembers(viewer.clan.id)]);
+  const [info, everyone] = await Promise.all([getClanInfo(viewer.clan.id), getClanMembers(viewer.clan.id)]);
+  // Mentees don't see anyone's email address, mentors' included.
+  const members = everyone.map((m) => ({ id: m.id, role: m.role, name: m.name, image: m.image, headline: m.headline, github: m.github }));
   const mentors = members.filter((m) => m.role === "mentor");
   const mentees = members.filter((m) => m.role === "mentee");
 
@@ -34,9 +36,7 @@ export async function MyClan({ viewer }: { viewer: Viewer & { clan: NonNullable<
                   <div className="min-w-0">
                     <p className="truncate font-medium text-ink">{m.name}</p>
                     <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-                      <a href={`mailto:${m.email}`} className="truncate text-pine hover:underline">
-                        {m.email}
-                      </a>
+                      {m.headline ? <span className="truncate">{m.headline}</span> : null}
                       {m.github ? (
                         <a
                           href={`https://github.com/${m.github}`}
