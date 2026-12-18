@@ -34,3 +34,17 @@ export function zoneHint() {
 export function isUrl(value: string | null | undefined) {
   return Boolean(value && /^https?:\/\/\S+$/i.test(value));
 }
+
+/** Link that adds a session to Google Calendar. Works for anyone, no account details needed. */
+export function calendarUrl(m: { title: string; startsAt: Date; durationMinutes: number; location: string | null; agenda: string | null }) {
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const end = new Date(m.startsAt.getTime() + m.durationMinutes * 60_000);
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: m.title,
+    dates: `${fmt(m.startsAt)}/${fmt(end)}`,
+    ...(m.location ? { location: m.location } : {}),
+    ...(m.agenda ? { details: m.agenda } : {}),
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
