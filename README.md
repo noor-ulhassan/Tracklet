@@ -52,7 +52,7 @@ Stop `npm run dev` before running `npm run db:seed` locally, since PGlite allows
 2. In the project's **Storage** tab, add a **Neon** Postgres database and connect it to the project. This sets `DATABASE_URL`.
 3. In **Settings > Environment Variables**, add:
    - `BETTER_AUTH_SECRET`: a long random string (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
-   - `ADMIN_EMAILS`: your mentors' emails, comma separated. Only these emails can become admins, and nobody else can sign up without an invite.
+   - `ADMIN_EMAILS`: your mentors' emails, comma separated. Only these emails can become admins, and nobody else can sign up without the personal invite link a mentor generated for them.
 4. Deploy. The build runs the database migrations first (`npm run vercel-build`).
 5. Sign up with one of the admin emails, create your clan, then add mentors and mentees from the Mentees page.
 

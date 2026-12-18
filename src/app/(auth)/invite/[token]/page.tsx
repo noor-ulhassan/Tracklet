@@ -3,7 +3,6 @@ import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { clan, invite, membership, user } from "@/db/schema";
-import { googleEnabled } from "@/lib/safe-next";
 import { getCurrentUser } from "@/server/session";
 import { SignupForm } from "../../forms";
 import { JoinButton } from "./join-button";
@@ -92,7 +91,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
     <>
       {intro}
       <div className="mt-7">
-        <SignupForm next="/home" google={googleEnabled} lockedEmail={row.invite.email} />
+        <SignupForm next="/home" google={false} lockedEmail={row.invite.email} inviteToken={token} />
       </div>
       <p className="mt-6 text-sm text-muted-foreground">
         Already have an account with another email?{" "}

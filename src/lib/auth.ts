@@ -24,11 +24,13 @@ const trustedOrigins = [
 ].filter((o): o is string => Boolean(o));
 
 /** Who gets to create an account, and with which workspace role. */
-async function resolveSignup(email: string): Promise<"admin" | "member"> {
+async function resolveSignup(email: string, inviteToken: string | null): Promise<"admin" | "member"> {
   if (adminEmails.includes(email)) return "admin";
-  if (openSignup || (await hasPendingInvite(email))) return "member";
+  if (openSignup) return "member";
+  // Knowing an invited email is not enough: the secret link a mentor shared has to come with it.
+  if (inviteToken && (await hasPendingInvite(email, inviteToken))) return "member";
   throw new APIError("FORBIDDEN", {
-    message: "This email hasn't been invited yet. Ask your mentor to add it to the clan, then try again.",
+    message: "Accounts are created from the invite link your mentor sent you. Ask them for it, then open it to sign up.",
   });
 }
 
@@ -81,9 +83,9 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
+        before: async (user, ctx) => {
           const email = user.email.trim().toLowerCase();
-          const role = await resolveSignup(email);
+          const role = await resolveSignup(email, ctx?.request?.headers.get("x-invite-token") ?? ctx?.headers?.get("x-invite-token") ?? null);
           return { data: { ...user, email, role } };
         },
         after: async (user) => {

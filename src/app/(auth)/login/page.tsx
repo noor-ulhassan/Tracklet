@@ -21,9 +21,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       ) : null}
       <LoginForm next={next} google={googleEnabled} />
       <p className="mt-6 text-sm text-muted-foreground">
-        Got an invite from your mentor?{" "}
+        Got an invite link from your mentor? Open it to join, or{" "}
         <Link href={`/signup${params.next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-medium text-pine hover:underline">
-          Create your account
+          admins can create an account
         </Link>
       </p>
     </>

@@ -119,10 +119,12 @@ export function SignupForm({
   next,
   google,
   lockedEmail,
+  inviteToken,
 }: {
   next: string;
   google: boolean;
   lockedEmail?: string;
+  inviteToken?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -133,11 +135,14 @@ export function SignupForm({
     const form = new FormData(e.currentTarget);
     setError(null);
     start(async () => {
-      const { error } = await authClient.signUp.email({
-        name: String(form.get("name")).trim(),
-        email: lockedEmail ?? String(form.get("email")).trim(),
-        password: String(form.get("password")),
-      });
+      const { error } = await authClient.signUp.email(
+        {
+          name: String(form.get("name")).trim(),
+          email: lockedEmail ?? String(form.get("email")).trim(),
+          password: String(form.get("password")),
+        },
+        { headers: inviteToken ? { "x-invite-token": inviteToken } : undefined },
+      );
       if (error) {
         setError(
           error.code === "USER_ALREADY_EXISTS" || error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"

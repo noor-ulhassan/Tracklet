@@ -16,7 +16,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
     <>
       <h1 className="font-heading text-[2rem] leading-tight font-semibold tracking-[-0.02em] text-ink">Join your clan</h1>
       <p className="mt-1.5 mb-7 text-[0.95rem] text-muted-foreground">
-        Use the email your mentor invited. You&apos;ll land straight in your clan.
+        Mentees join from the invite link their mentor sent them. This page is for admins signing up with their admin email.
       </p>
       <SignupForm next={next} google={googleEnabled} />
       <p className="mt-6 text-sm text-muted-foreground">
