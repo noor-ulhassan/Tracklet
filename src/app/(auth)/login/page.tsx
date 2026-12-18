@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Sign in</h1>
+      <h1 className="font-heading text-[2rem] leading-tight font-semibold tracking-[-0.02em] text-ink">Welcome back</h1>
       <p className="mt-1.5 mb-7 text-[0.95rem] text-muted-foreground">Pick up where you left off.</p>
       {params.reset ? (
         <p className="mb-5 rounded-lg bg-mint px-3 py-2.5 text-sm text-mint-ink">Password changed. Sign in with the new one.</p>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Plus } from "lucide-react";
 import { Avatar, EmptyState, Panel, Stat } from "@/components/app/bits";
 import { buttonVariants } from "@/components/ui/button";
 import { addDays, formatLongDay, formatMeetingTime, formatShortDate, timeAgo, today, weekOf } from "@/lib/dates";
@@ -61,13 +61,23 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
 
   return (
     <div className="space-y-8">
-      <section>
-        <p className="text-sm text-muted-foreground">
-          {formatLongDay(todayKey)}, {clan.name}
-        </p>
-        <h1 className="mt-2 max-w-[26ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
-          {sentence}
-        </h1>
+      <section className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {formatLongDay(todayKey)}, {clan.name}
+          </p>
+          <h1 className="mt-2 max-w-[26ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
+            {sentence}
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/tasks/new" className={buttonVariants({ size: "lg" })}>
+            <Plus /> New task
+          </Link>
+          <Link href="/attendance" className={buttonVariants({ size: "lg", variant: "outline" })}>
+            <CalendarDays /> Take attendance
+          </Link>
+        </div>
       </section>
 
       {steps.some((s) => !s.done) ? (
@@ -98,7 +108,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
 
       <section className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-2xl border bg-card px-6 py-5 md:grid-cols-4 md:gap-x-0 md:divide-x md:[&>*]:px-6 md:[&>*:first-child]:pl-0">
         <Stat label="Mentees" value={roster.length} />
-        <Stat label="Waiting for review" value={queue.length} hint={queue[0]?.submittedAt ? `Oldest sent ${timeAgo(queue[0].submittedAt)}` : undefined} />
+        <Stat label="Waiting for review" value={<span className={queue.length ? "text-iris-ink" : undefined}>{queue.length}</span>} hint={queue[0]?.submittedAt ? `Oldest sent ${timeAgo(queue[0].submittedAt)}` : undefined} />
         <Stat label="Overdue tasks" value={<span className={overdueTotal ? "text-late" : undefined}>{overdueTotal}</span>} hint={`Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`} />
         <Stat label="Attendance" value={formatPercent(avgAttendance)} hint="Late counts, excused is left out" />
       </section>

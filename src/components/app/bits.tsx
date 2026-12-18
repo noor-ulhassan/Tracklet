@@ -25,9 +25,9 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("flex flex-wrap items-end justify-between gap-4 pb-6", className)}>
+    <header className={cn("flex flex-wrap items-end justify-between gap-4 pb-7", className)}>
       <div className="min-w-0 space-y-1.5">
-        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-ink">{title}</h1>
+        <h1 className="font-heading text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em] text-ink">{title}</h1>
         {description ? <p className="max-w-[62ch] text-[0.95rem] text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
