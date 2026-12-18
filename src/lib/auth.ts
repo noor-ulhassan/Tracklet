@@ -7,14 +7,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { APP_NAME } from "@/lib/brand";
 import { sendEmail } from "@/lib/email";
-import { timingSafeEqual } from "node:crypto";
 import { acceptPendingInvites, hasPendingInvite } from "@/server/membership";
-
-function safeEqual(a: string, b: string) {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-}
 
 const adminEmails = (process.env.ADMIN_EMAILS ?? "")
   .split(",")
@@ -22,8 +15,6 @@ const adminEmails = (process.env.ADMIN_EMAILS ?? "")
   .filter(Boolean);
 
 const openSignup = process.env.OPEN_SIGNUP === "true";
-/** Optional shared code. Lets invited people sign up without a personal link, as long as the code matches too. */
-const joinCode = (process.env.JOIN_CODE ?? "").trim();
 
 
 const trustedOrigins = [
@@ -34,18 +25,12 @@ const trustedOrigins = [
 ].filter((o): o is string => Boolean(o));
 
 /** Who gets to create an account, and with which workspace role. */
-async function resolveSignup(email: string, inviteToken: string | null, code: string | null): Promise<"admin" | "member"> {
+async function resolveSignup(email: string): Promise<"admin" | "member"> {
   if (adminEmails.includes(email)) return "admin";
-  if (openSignup) return "member";
-  // Knowing an invited email is not enough: the secret link a mentor shared has to come with it.
-  if (inviteToken && (await hasPendingInvite(email, inviteToken))) return "member";
-  // Or: the email is on a mentor's list AND the person knows the shared join code.
-  if (joinCode && code && safeEqual(code.trim(), joinCode) && (await hasPendingInvite(email))) return "member";
-  if (joinCode && code && !safeEqual(code.trim(), joinCode)) {
-    throw new APIError("FORBIDDEN", { message: "That join code isn't right. Check it with your mentor." });
-  }
+  // Only emails a mentor has added can sign up.
+  if (openSignup || (await hasPendingInvite(email))) return "member";
   throw new APIError("FORBIDDEN", {
-    message: "Accounts are created from the invite link your mentor sent you. Ask them for it, then open it to sign up.",
+    message: "This email hasn't been added to a clan yet. Ask your mentor to add it, then try again.",
   });
 }
 
@@ -98,9 +83,9 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user, ctx) => {
+        before: async (user) => {
           const email = user.email.trim().toLowerCase();
-          const role = await resolveSignup(email, ctx?.request?.headers.get("x-invite-token") ?? ctx?.headers?.get("x-invite-token") ?? null, ctx?.request?.headers.get("x-join-code") ?? ctx?.headers?.get("x-join-code") ?? null);
+          const role = await resolveSignup(email);
           return { data: { ...user, email, role } };
         },
         after: async (user) => {

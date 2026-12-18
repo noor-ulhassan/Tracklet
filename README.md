@@ -52,7 +52,7 @@ Stop `npm run dev` before running `npm run db:seed` locally, since PGlite allows
 2. In the project's **Storage** tab, add a **Neon** Postgres database and connect it to the project. This sets `DATABASE_URL`.
 3. In **Settings > Environment Variables**, add:
    - `BETTER_AUTH_SECRET`: a long random string (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
-   - `ADMIN_EMAILS`: your mentors' emails, comma separated. Only these emails can become admins, and nobody else can sign up without the personal invite link a mentor generated for them.
+   - `ADMIN_EMAILS`: your mentors' emails, comma separated. Only these emails can become admins, and nobody else can sign up unless a mentor has added their email.
 4. Deploy. The build runs the database migrations first (`npm run vercel-build`).
 5. Sign up with one of the admin emails, create your clan, then add mentors and mentees from the Mentees page.
 
@@ -68,7 +68,6 @@ Using a custom domain? Set `BETTER_AUTH_URL` to it, for example `https://trackle
 | `BETTER_AUTH_SECRET` | Yes | Signs sessions. |
 | `BETTER_AUTH_URL` | Custom domains | Public address of the site. Detected on Vercel otherwise. |
 | `ADMIN_EMAILS` | Yes | The only emails that can become workspace admins. |
-| `JOIN_CODE` | No | One shared code you post in the group. People a mentor added can sign up at `/signup` with their email plus this code, with no personal link needed. |
 | `OPEN_SIGNUP` | No | `true` lets anyone sign up without an invite. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | No | Sends invite and password reset emails through Resend. Without them, Tracklet shows links for mentors to share. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Adds "Continue with Google". Redirect URI: `<site>/api/auth/callback/google`. |
