@@ -52,11 +52,11 @@ Stop `npm run dev` before running `npm run db:seed` locally, since PGlite allows
 2. In the project's **Storage** tab, add a **Neon** Postgres database and connect it to the project. This sets `DATABASE_URL`.
 3. In **Settings > Environment Variables**, add:
    - `BETTER_AUTH_SECRET`: a long random string (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
-   - `ADMIN_EMAILS`: your mentors' emails, comma separated. These people become admins when they sign up.
+   - `ADMIN_EMAILS`: your mentors' emails, comma separated. Only these emails can become admins, and nobody else can sign up without an invite.
 4. Deploy. The build runs the database migrations first (`npm run vercel-build`).
 5. Sign up with one of the admin emails, create your clan, then add mentors and mentees from the Mentees page.
 
-If you leave `ADMIN_EMAILS` empty, the first person to sign up becomes the admin. Set it before sharing the link.
+Admin access is never given to a stranger: with `ADMIN_EMAILS` empty, only people a mentor has invited can sign up, so nobody could set up the first clan. Sign up with an admin email as soon as the site is live.
 
 Using a custom domain? Set `BETTER_AUTH_URL` to it, for example `https://tracklet.devweekends.com`.
 
@@ -67,7 +67,7 @@ Using a custom domain? Set `BETTER_AUTH_URL` to it, for example `https://trackle
 | `DATABASE_URL` | On Vercel | Postgres connection string. Empty locally means embedded PGlite. |
 | `BETTER_AUTH_SECRET` | Yes | Signs sessions. |
 | `BETTER_AUTH_URL` | Custom domains | Public address of the site. Detected on Vercel otherwise. |
-| `ADMIN_EMAILS` | Recommended | Emails that become workspace admins on signup. |
+| `ADMIN_EMAILS` | Yes | The only emails that can become workspace admins. |
 | `OPEN_SIGNUP` | No | `true` lets anyone sign up without an invite. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | No | Sends invite and password reset emails through Resend. Without them, Tracklet shows links for mentors to share. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Adds "Continue with Google". Redirect URI: `<site>/api/auth/callback/google`. |

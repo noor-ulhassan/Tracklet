@@ -3,7 +3,6 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { count } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { APP_NAME } from "@/lib/brand";
@@ -27,11 +26,6 @@ const trustedOrigins = [
 /** Who gets to create an account, and with which workspace role. */
 async function resolveSignup(email: string): Promise<"admin" | "member"> {
   if (adminEmails.includes(email)) return "admin";
-  if (adminEmails.length === 0) {
-    // No admins configured: the very first account sets up the workspace.
-    const [{ value }] = await db.select({ value: count() }).from(schema.user);
-    if (value === 0) return "admin";
-  }
   if (openSignup || (await hasPendingInvite(email))) return "member";
   throw new APIError("FORBIDDEN", {
     message: "This email hasn't been invited yet. Ask your mentor to add it to the clan, then try again.",
