@@ -11,7 +11,7 @@ import {
   ReviewPanel,
   Timeline,
 } from "@/features/assignment/parts";
-import { addDays, dayKey, diffDays, dueLabel, formatShortDate, today } from "@/lib/dates";
+import { addDays, dayKey, diffDays, dueLabel, formatShortDate, timeAgo, today } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { getAssignmentDetail } from "@/server/queries/shared";
 import { isOpen, isOverdue } from "@/server/queries/stats";
@@ -40,6 +40,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
   const loggableDays = Array.from({ length: span + 1 }, (_, i) => addDays(todayKey, -i));
   const plannedDays = t.dueDate ? Math.max(diffDays(t.dueDate, dayKey(a.createdAt)) + 1, 1) : null;
 
+  const lastAsk = [...timeline].reverse().find((e) => e.kind === "changes_requested" && e.body);
   const timelineItems = timeline.map((e) => ({
     id: e.id,
     kind: e.kind,
@@ -131,7 +132,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
           </Panel>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="space-y-6 xl:sticky xl:top-6 xl:self-start">
           {isOwner ? (
             <AssignmentActions
               assignmentId={a.id}
@@ -142,6 +143,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
               pointsAwarded={a.pointsAwarded}
               submissionUrl={a.submissionUrl}
               submissionNote={a.submissionNote}
+              feedback={lastAsk ? { body: lastAsk.body!, author: lastAsk.authorName ?? "Your mentor", when: timeAgo(lastAsk.createdAt) } : null}
             />
           ) : (
             <ReviewPanel

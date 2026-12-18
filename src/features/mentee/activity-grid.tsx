@@ -29,12 +29,12 @@ export function ActivityGrid({
           : `Active on ${activeDays} ${activeDays === 1 ? "day" : "days"} in the last ${weeks.length} weeks`}
       </p>
       <div className="overflow-x-auto pb-1">
-        <div className="inline-grid gap-1" style={{ gridTemplateColumns: `20px repeat(${weeks.length}, 14px)` }}>
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: `28px repeat(${weeks.length}, minmax(14px, 1fr))`, minWidth: weeks.length * 20 + 28, maxWidth: weeks.length * 32 + 28 }}>
           <span />
           {weeks.map((_, i) => {
             const m = monthLabels.find((l) => l.index === i);
             return (
-              <span key={i} className="h-4 text-[10px] leading-4 whitespace-nowrap text-muted-foreground">
+              <span key={i} className="h-4 text-[11px] leading-4 whitespace-nowrap text-muted-foreground">
                 {m?.label ?? ""}
               </span>
             );
@@ -67,10 +67,10 @@ function Row({
   const names = ["Mon", "", "Wed", "", "Fri", "", ""];
   return (
     <>
-      <span className="text-[10px] leading-[14px] text-muted-foreground">{names[row]}</span>
+      <span className="self-center text-[11px] text-muted-foreground">{names[row]}</span>
       {weeks.map((week, col) => {
         const d = week[row];
-        if (!d || d.future) return <span key={col} className="size-[14px]" />;
+        if (!d || d.future) return <span key={col} className="aspect-square" />;
         return (
           <button
             key={col}
@@ -80,7 +80,7 @@ function Row({
             onMouseLeave={() => onFocus(null)}
             onFocus={() => onFocus(d)}
             onBlur={() => onFocus(null)}
-            className={cn("size-[14px] rounded-[3px] outline-offset-1", STEPS[step(d.count)])}
+            className={cn("aspect-square w-full rounded-[4px] outline-offset-1 transition-transform hover:scale-110", STEPS[step(d.count)])}
           />
         );
       })}

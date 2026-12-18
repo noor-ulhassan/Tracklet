@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Viewer } from "@/server/session";
 import { getMenteeWork, summarize, type MenteeWorkItem } from "@/server/queries/mentee";
-import { getAnnouncements, getLogCounts, getMeetingsBetween, getUpcomingMeetings } from "@/server/queries/shared";
+import { getAnnouncements, getLatestFeedback, getLogCounts, getMeetingsBetween, getUpcomingMeetings } from "@/server/queries/shared";
 import { BUCKET_LABEL, type Bucket } from "@/server/queries/stats";
 
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
@@ -57,26 +57,32 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
     getAnnouncements(clan.id, 3),
   ]);
   const s = summarize(work);
-  const logCounts = await getLogCounts(s.nextUp ? [s.nextUp.id] : []);
+  const [logCounts, feedback] = await Promise.all([
+    getLogCounts(s.nextUp ? [s.nextUp.id] : []),
+    s.nextUp?.bucket === "again" ? getLatestFeedback(s.nextUp.id) : Promise.resolve(null),
+  ]);
   const queue = work.filter((w) => w.bucket !== "done").slice(0, 8);
   const nextMeeting = upcoming[0];
+  const isNew = s.total > 0 && s.counts.todo === s.total && !work.some((w) => w.startedAt);
 
   return (
     <div className="space-y-8">
       <section>
         <p className="text-sm text-muted-foreground">
-          {formatLongDay(todayKey)} · Hi {user.name.split(" ")[0]}
+          Hi {user.name.split(" ")[0]}, it&apos;s {formatLongDay(todayKey)}
         </p>
         <h1 className="mt-2 max-w-[24ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
           {headline(work, s, week)}
         </h1>
       </section>
 
+      {isNew ? <Welcome clanName={clan.name} /> : null}
+
       <WeekStrip week={week} todayKey={todayKey} work={work} meetings={weekMeetings} />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-6">
-          {s.nextUp ? <NextUp item={s.nextUp} logged={logCounts.get(s.nextUp.id) ?? 0} todayKey={todayKey} /> : null}
+          {s.nextUp ? <NextUp item={s.nextUp} logged={logCounts.get(s.nextUp.id) ?? 0} todayKey={todayKey} feedback={feedback} /> : null}
 
           <Panel
             title="Your queue"
@@ -258,7 +264,17 @@ function WeekStrip({
   );
 }
 
-function NextUp({ item, logged, todayKey }: { item: MenteeWorkItem; logged: number; todayKey: string }) {
+function NextUp({
+  item,
+  logged,
+  todayKey,
+  feedback,
+}: {
+  item: MenteeWorkItem;
+  logged: number;
+  todayKey: string;
+  feedback: { body: string | null; createdAt: Date; authorName: string | null } | null;
+}) {
   const due = dueLabel(item.dueDate, todayKey);
   return (
     <section className="relative overflow-hidden rounded-2xl bg-pine p-6 text-primary-foreground sm:p-7">
@@ -283,12 +299,20 @@ function NextUp({ item, logged, todayKey }: { item: MenteeWorkItem; logged: numb
           .filter(Boolean)
           .join(" · ")}
       </p>
+      {feedback?.body ? (
+        <blockquote className="mt-5 max-w-[60ch] rounded-xl bg-white/10 px-4 py-3 text-sm leading-relaxed">
+          <p className="line-clamp-3">{feedback.body}</p>
+          <footer className="mt-1.5 text-xs text-primary-foreground/70">
+            {feedback.authorName ?? "Your mentor"}, {timeAgo(feedback.createdAt)}
+          </footer>
+        </blockquote>
+      ) : null}
       <div className="mt-6 flex flex-wrap gap-2">
         <Link
           href={`/assignments/${item.id}`}
           className={cn(buttonVariants({ size: "lg" }), "bg-white text-pine-deep hover:bg-white/90")}
         >
-          {item.status === "todo" ? "Start task" : "Continue"}
+          {item.bucket === "again" ? "Review feedback" : item.status === "todo" ? "Start task" : "Continue"}
         </Link>
         <Link
           href={`/assignments/${item.id}#log`}
@@ -336,5 +360,29 @@ function StatusRail({ counts, points }: { counts: Record<Bucket, number>; points
         <span className="font-heading text-lg font-semibold text-ink tabular">{points}</span>
       </div>
     </Panel>
+  );
+}
+
+function Welcome({ clanName }: { clanName: string }) {
+  const steps = [
+    ["Open your first task", "Read the brief and what to hand in."],
+    ["Log a line each day", "Mentors read these, so say where you got stuck."],
+    ["Send it for review", "You'll get feedback and points once a mentor looks."],
+  ];
+  return (
+    <section className="rounded-2xl border bg-card p-5 sm:p-6">
+      <h2 className="font-heading text-lg font-semibold text-ink">Welcome to {clanName}</h2>
+      <ol className="mt-3 grid gap-4 sm:grid-cols-3">
+        {steps.map(([title, body], i) => (
+          <li key={title} className="flex gap-3">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-pine-wash text-xs font-semibold text-pine-deep">{i + 1}</span>
+            <div>
+              <p className="text-sm font-medium text-ink">{title}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

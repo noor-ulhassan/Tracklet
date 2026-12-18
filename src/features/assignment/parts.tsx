@@ -64,6 +64,7 @@ export function AssignmentActions(props: {
   pointsAwarded: number | null;
   submissionUrl: string | null;
   submissionNote: string | null;
+  feedback?: { body: string; author: string; when: string } | null;
 }) {
   const router = useRouter();
   const [pending, act] = useAction();
@@ -127,9 +128,17 @@ export function AssignmentActions(props: {
   return (
     <Panel title="Send for review" bodyClassName="space-y-4 p-5">
       {status === "changes_requested" ? (
-        <Callout tone="coral">
-          Your mentor asked for changes. Their note is in the conversation. Update your work, then send it again.
-        </Callout>
+        <div className="space-y-3">
+          <Callout tone="coral">Your mentor asked for changes. Update your work, then send it again.</Callout>
+          {props.feedback ? (
+            <blockquote className="rounded-xl border-l-[3px] border-coral-ink/40 bg-muted px-4 py-3">
+              <RichText text={props.feedback.body} className="text-sm" />
+              <footer className="mt-2 text-xs text-muted-foreground">
+                {props.feedback.author}, {props.feedback.when}
+              </footer>
+            </blockquote>
+          ) : null}
+        </div>
       ) : null}
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">
@@ -462,7 +471,7 @@ export function Timeline({
                 <span className="font-medium text-ink">{item.authorName}</span> {meta.text} {when}
               </p>
               {item.body ? (
-                <div className="mt-2 rounded-xl bg-muted px-4 py-3">
+                <div className={cn("mt-2 rounded-xl bg-muted px-4 py-3", item.kind === "changes_requested" && "border-l-[3px] border-coral-ink/40")}>
                   <RichText text={item.body} className="text-sm" />
                 </div>
               ) : null}

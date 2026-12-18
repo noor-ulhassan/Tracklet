@@ -7,6 +7,7 @@ import {
   assignment,
   attendance,
   meeting,
+  membership,
   notification,
   progressLog,
   task,
@@ -102,7 +103,15 @@ export async function getAttendanceHistory(clanId: string, userId: string) {
     })
     .from(meeting)
     .leftJoin(attendance, and(eq(attendance.meetingId, meeting.id), eq(attendance.userId, userId)))
-    .where(and(eq(meeting.clanId, clanId), lt(meeting.startsAt, new Date())))
+    .leftJoin(membership, and(eq(membership.clanId, meeting.clanId), eq(membership.userId, userId)))
+    .where(
+      and(
+        eq(meeting.clanId, clanId),
+        lt(meeting.startsAt, new Date()),
+        // Sessions from before they joined don't count against them, unless a mentor marked them anyway.
+        or(gte(meeting.startsAt, membership.joinedAt), sql`${attendance.status} is not null`),
+      ),
+    )
     .orderBy(desc(meeting.startsAt));
 }
 
@@ -124,4 +133,16 @@ export async function getLogCounts(assignmentIds: string[]) {
     .where(inArray(progressLog.assignmentId, assignmentIds))
     .groupBy(progressLog.assignmentId);
   return new Map(rows.map((r) => [r.id, r.n]));
+}
+
+/** The mentor's most recent "ask for changes" message on an assignment, if any. */
+export async function getLatestFeedback(assignmentId: string) {
+  const [row] = await db
+    .select({ body: activity.body, createdAt: activity.createdAt, authorName: user.name })
+    .from(activity)
+    .leftJoin(user, eq(user.id, activity.authorId))
+    .where(and(eq(activity.assignmentId, assignmentId), eq(activity.kind, "changes_requested")))
+    .orderBy(desc(activity.createdAt))
+    .limit(1);
+  return row ?? null;
 }

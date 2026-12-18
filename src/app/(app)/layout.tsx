@@ -51,7 +51,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         : reviewCount
           ? `Mentor · ${reviewCount} to review`
           : "Mentor"
-      : `Mentee · ${standing?.label ?? "On track"}`
+      : `Mentee · ${standing?.label.replace(/^Behind on (\d+).*/, "$1 overdue") ?? "On track"}`
     : null;
 
   return (

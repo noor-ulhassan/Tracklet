@@ -51,7 +51,7 @@ export default async function ProgressPage() {
   weeks.forEach((week, i) => {
     const month = fromDayKey(week[0].day).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
     const prev = i > 0 ? fromDayKey(weeks[i - 1][0].day).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }) : null;
-    // Skip a label that would collide with the previous one (columns are 14px wide).
+    // Skip a label that would collide with the previous one (narrow columns).
     const last = monthLabels[monthLabels.length - 1];
     if (month !== prev && (!last || i - last.index >= 3)) monthLabels.push({ index: i, label: month });
   });
@@ -68,10 +68,10 @@ export default async function ProgressPage() {
           value={dated.length ? formatPercent(onTime / dated.length) : "–"}
           hint={dated.length ? `${onTime} of ${dated.length} with a due date` : "Shows once a task is complete"}
         />
-        <Stat label="Attendance" value={formatPercent(rate)} hint={streak ? `${streak}-day logging streak` : "Log progress to start a streak"} />
+        <Stat label="Attendance" value={formatPercent(rate)} hint="Late counts as present" />
       </section>
 
-      <Panel title="Activity" bodyClassName="px-5 py-5">
+      <Panel title="Activity" action={<span className="text-sm text-muted-foreground">{streak ? `${streak}-day streak` : "Log today to start a streak"}</span>} bodyClassName="px-5 py-5">
         <ActivityGrid weeks={weeks} monthLabels={monthLabels} />
         <p className="mt-3 text-xs text-muted-foreground">Counts progress entries, submissions and messages on your tasks.</p>
       </Panel>
@@ -128,7 +128,7 @@ export default async function ProgressPage() {
                       h.status ? MARK_TONE[h.status] : "bg-muted text-muted-foreground",
                     )}
                   >
-                    {h.status ? MARK_LABEL[h.status] : "Not marked"}
+                    {h.status ? MARK_LABEL[h.status] : "Pending"}
                   </span>
                 </li>
               ))}

@@ -79,7 +79,7 @@ export async function MenteeSessions({ viewer }: { viewer: ClanViewer }) {
                       h.status ? ATTENDANCE_TONE[h.status] : "bg-muted text-muted-foreground",
                     )}
                   >
-                    {h.status ? ATTENDANCE_LABEL[h.status] : "Not marked"}
+                    {h.status ? ATTENDANCE_LABEL[h.status] : "Pending"}
                   </span>
                 </li>
               ))}
