@@ -50,10 +50,10 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl border bg-card", className)}>
+    <section className={cn("rounded-2xl border bg-card shadow-[0_1px_2px_rgba(14,60,50,0.04),0_8px_24px_-16px_rgba(14,60,50,0.12)]", className)}>
       {title || action ? (
-        <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
-          {title ? <h2 className="font-sans text-[0.95rem] font-semibold text-ink">{title}</h2> : <span />}
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+          {title ? <h2 className="font-heading text-[1.05rem] font-semibold tracking-[-0.01em] text-ink">{title}</h2> : <span />}
           {action}
         </div>
       ) : null}
@@ -223,7 +223,7 @@ export function Stat({
   return (
     <div className={cn("min-w-0", className)}>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 font-heading text-3xl font-semibold tracking-[-0.02em] text-ink tabular">{value}</p>
+      <p className="mt-1.5 font-heading text-[2.1rem] leading-none font-semibold tracking-[-0.03em] text-ink tabular">{value}</p>
       {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );

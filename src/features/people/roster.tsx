@@ -66,7 +66,12 @@ export function Roster({ rows }: { rows: RosterItem[] }) {
       </div>
       <ul className="divide-y">
         {rows.map((r) => (
-          <li key={r.id} className={cn(COLUMNS, "relative px-5 py-3 transition-colors hover:bg-muted/50")}>
+          <li key={r.id} className={cn(
+              COLUMNS,
+              "relative px-5 py-3.5 transition-colors hover:bg-muted/50",
+              r.standing.tone === "bad" && "shadow-[inset_3px_0_0_var(--coral-ink)]",
+              r.standing.tone === "warn" && "shadow-[inset_3px_0_0_var(--butter-ink)]",
+            )}>
             <div className="flex min-w-0 items-center gap-3">
               <Avatar name={r.name} image={r.image} size="lg" className="hidden sm:grid" />
               <div className="min-w-0">
