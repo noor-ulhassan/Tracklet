@@ -170,6 +170,17 @@ export async function reviewAssignment(input: z.input<typeof reviewInput>) {
       const data = reviewInput.parse(input);
       const { a, task: t } = await load(data.assignmentId);
       const { user: mentor } = await assertClanRole(t.clanId, ["mentor"]);
+      // Only work that was sent in can be reviewed. This also stops a double click or a second
+      // mentor from awarding the points twice.
+      if (a.status !== "submitted") {
+        throw new UserError(
+          a.status === "done"
+            ? "This work was already marked complete."
+            : a.status === "changes_requested"
+              ? "This work was already sent back. It will come back to you when they send it again."
+              : "They haven't sent this in yet.",
+        );
+      }
       if (data.decision === "changes" && !data.feedback) {
         throw new UserError("Tell them what to change so they know where to start.");
       }
@@ -207,6 +218,7 @@ export async function reopenAssignment(assignmentId: string) {
   return run(async () => {
     const { a, task: t } = await load(assignmentId);
     await assertClanRole(t.clanId, ["mentor"]);
+    if (a.status !== "done") throw new UserError("Only completed work can be reopened.");
     await db
       .update(assignment)
       .set({

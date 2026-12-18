@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { APP_NAME } from "@/lib/brand";
@@ -81,6 +82,17 @@ export const auth = betterAuth({
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   databaseHooks: {
+    session: {
+      create: {
+        // Someone added to ADMIN_EMAILS after they signed up becomes an admin the next time they sign in.
+        after: async (session) => {
+          const [u] = await db.select().from(schema.user).where(eq(schema.user.id, session.userId));
+          if (u && u.role !== "admin" && adminEmails.includes(u.email.toLowerCase())) {
+            await db.update(schema.user).set({ role: "admin" }).where(eq(schema.user.id, u.id));
+          }
+        },
+      },
+    },
     user: {
       create: {
         before: async (user) => {

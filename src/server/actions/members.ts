@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { assignment, clan, CLAN_ROLES, invite, membership, task, user } from "@/db/schema";
@@ -10,7 +10,7 @@ import { APP_NAME } from "@/lib/brand";
 import { sendEmail } from "@/lib/email";
 import { newToken } from "@/lib/id";
 import { run, UserError, zId } from "@/server/action-utils";
-import { joinClan } from "@/server/membership";
+import { assignOpenClanTasks, joinClan } from "@/server/membership";
 import { ACTIVE_CLAN_COOKIE, assertClanRole, assertSignedIn } from "@/server/session";
 
 const emailSchema = z.string().email();
@@ -116,7 +116,16 @@ export async function changeMemberRole(input: { membershipId: string; role: (typ
     if (row.userId === actor.id && role === "mentee") {
       throw new UserError("Ask another mentor to change your own role.");
     }
+    if (row.role === "mentor" && role === "mentee") {
+      const [other] = await db
+        .select({ id: membership.id })
+        .from(membership)
+        .where(and(eq(membership.clanId, row.clanId), eq(membership.role, "mentor"), ne(membership.id, row.id)))
+        .limit(1);
+      if (!other) throw new UserError("Every clan needs at least one mentor. Make someone else a mentor first.");
+    }
     await db.update(membership).set({ role }).where(eq(membership.id, row.id));
+    if (role === "mentee" && row.role !== "mentee") await assignOpenClanTasks(row.clanId, row.userId);
     return null;
   }, "Role updated");
 }

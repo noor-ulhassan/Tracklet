@@ -64,6 +64,16 @@ export async function createResetLink(input: { userId: string; clanId?: string }
         .from(membership)
         .where(and(eq(membership.clanId, input.clanId), eq(membership.userId, userId)));
       if (!member || member.role !== "mentee") throw new UserError("You can reset passwords for mentees in your clan.");
+      // A mentee here may be a mentor or admin somewhere else. Resetting that account would hand over more than this clan.
+      const [target] = await db.select({ role: user.role }).from(user).where(eq(user.id, userId));
+      const [elsewhere] = await db
+        .select({ id: membership.id })
+        .from(membership)
+        .where(and(eq(membership.userId, userId), eq(membership.role, "mentor")))
+        .limit(1);
+      if (target?.role === "admin" || elsewhere) {
+        throw new UserError("This person is a mentor or admin elsewhere, so only a workspace admin can reset their password.");
+      }
     }
     const ctx = await auth.$context;
     const token = newToken();

@@ -15,6 +15,26 @@ export async function hasPendingInvite(email: string) {
   return Boolean(row);
 }
 
+/** Gives a mentee every clan-wide task that is still open, so their queue matches everyone else's. */
+export async function assignOpenClanTasks(clanId: string, userId: string) {
+  const open = await db
+    .select({ id: task.id })
+    .from(task)
+    .where(
+      and(
+        eq(task.clanId, clanId),
+        eq(task.audience, "clan"),
+        or(isNull(task.dueDate), gte(task.dueDate, today())),
+      ),
+    );
+  if (open.length > 0) {
+    await db
+      .insert(assignment)
+      .values(open.map((t) => ({ taskId: t.id, menteeId: userId })))
+      .onConflictDoNothing();
+  }
+}
+
 /**
  * Adds a user to a clan. Mentees also pick up every clan-wide task that is
  * still open, so someone joining in week three has the same queue as everyone.
@@ -28,24 +48,7 @@ export async function joinClan(clanId: string, userId: string, role: ClanRole) {
 
   const [created] = await db.insert(membership).values({ clanId, userId, role }).returning();
 
-  if (role === "mentee") {
-    const open = await db
-      .select({ id: task.id })
-      .from(task)
-      .where(
-        and(
-          eq(task.clanId, clanId),
-          eq(task.audience, "clan"),
-          or(isNull(task.dueDate), gte(task.dueDate, today())),
-        ),
-      );
-    if (open.length > 0) {
-      await db
-        .insert(assignment)
-        .values(open.map((t) => ({ taskId: t.id, menteeId: userId })))
-        .onConflictDoNothing();
-    }
-  }
+  if (role === "mentee") await assignOpenClanTasks(clanId, userId);
 
   const [[joiner], [joinedClan], mentors] = await Promise.all([
     db.select({ name: user.name }).from(user).where(eq(user.id, userId)),
