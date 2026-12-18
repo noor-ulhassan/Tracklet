@@ -195,7 +195,7 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
       aria-current={active ? "page" : undefined}
       className={cn(
         "group flex h-10 items-center gap-3 rounded-lg px-3 text-[0.94rem] text-muted-foreground transition-colors hover:bg-muted hover:text-ink",
-        active && "bg-pine text-primary-foreground hover:bg-pine hover:text-primary-foreground",
+        active && "bg-pine-wash font-medium text-pine-deep shadow-[inset_3px_0_0_var(--pine)] hover:bg-pine-wash hover:text-pine-deep",
       )}
     >
       <Icon className="size-[18px] shrink-0" strokeWidth={active ? 2.2 : 1.8} />

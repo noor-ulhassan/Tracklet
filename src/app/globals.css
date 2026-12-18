@@ -183,3 +183,11 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Finishing touches */
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--pine-wash); color: var(--pine-deep); }
+button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { transition-property: background-color, color, border-color, transform; }
+button:not(:disabled):active { transform: translateY(1px); }
+* { scrollbar-width: thin; scrollbar-color: #c9d1cd transparent; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button:active { transform: none !important; } }

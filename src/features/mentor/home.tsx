@@ -96,7 +96,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         </Panel>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-2xl border bg-card px-6 py-5 md:grid-cols-4">
+      <section className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-2xl border bg-card px-6 py-5 md:grid-cols-4 md:gap-x-0 md:divide-x md:[&>*]:px-6 md:[&>*:first-child]:pl-0">
         <Stat label="Mentees" value={roster.length} />
         <Stat label="Waiting for review" value={queue.length} hint={queue[0]?.submittedAt ? `Oldest sent ${timeAgo(queue[0].submittedAt)}` : undefined} />
         <Stat label="Overdue tasks" value={<span className={overdueTotal ? "text-late" : undefined}>{overdueTotal}</span>} hint={`Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`} />
