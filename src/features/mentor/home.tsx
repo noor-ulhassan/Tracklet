@@ -44,6 +44,12 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
   const dueThisWeek = board.filter((t) => t.dueDate && t.dueDate >= week[0] && t.dueDate <= week[6]);
   const overdueTotal = roster.reduce((n, r) => n + r.overdue, 0);
 
+  const steps = [
+    { title: "Add your mentees", hint: "Paste their emails. They get a link to join.", href: "/people", action: "Add mentees", done: roster.length > 0 },
+    { title: "Assign a first task", hint: "Give the clan something to work on this week.", href: "/tasks/new", action: "New task", done: board.length > 0 },
+    { title: "Schedule a session", hint: "Mentees see it on their week, and you can take attendance.", href: "/attendance", action: "Schedule", done: upcoming.length > 0 || avgAttendance !== null },
+  ];
+
   const sentence =
     roster.length === 0
       ? "Add your mentees to get started."
@@ -62,12 +68,33 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         <h1 className="mt-2 max-w-[26ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
           {sentence}
         </h1>
-        {roster.length === 0 ? (
-          <Link href="/people" className={cn(buttonVariants({ size: "lg" }), "mt-5")}>
-            Add mentees
-          </Link>
-        ) : null}
       </section>
+
+      {steps.some((s) => !s.done) ? (
+        <Panel title="Get your clan going" action={<span className="text-sm text-muted-foreground">{steps.filter((s) => s.done).length} of {steps.length} done</span>}>
+          <ul className="divide-y">
+            {steps.map((s) => (
+              <li key={s.title} className="flex items-center gap-3 px-5 py-3.5">
+                <span
+                  aria-hidden
+                  className={cn("grid size-5 shrink-0 place-items-center rounded-full border text-[11px]", s.done ? "border-pine bg-pine text-primary-foreground" : "border-border")}
+                >
+                  {s.done ? "✓" : ""}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={cn("text-sm font-medium", s.done ? "text-muted-foreground line-through" : "text-ink")}>{s.title}</p>
+                  {s.done ? null : <p className="text-xs text-muted-foreground">{s.hint}</p>}
+                </div>
+                {s.done ? null : (
+                  <Link href={s.href} className={buttonVariants({ size: "sm", variant: "outline" })}>
+                    {s.action}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
 
       <section className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-2xl border bg-card px-6 py-5 md:grid-cols-4">
         <Stat label="Mentees" value={roster.length} />

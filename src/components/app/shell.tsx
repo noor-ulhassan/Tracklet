@@ -20,8 +20,10 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/app/bits";
+import { Jump } from "@/components/app/jump";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -81,10 +83,13 @@ export type ShellProps = {
 
 export function AppShell(props: ShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const pages = [...props.nav, ...props.footerNav].map((n) => ({ label: n.label, href: n.href }));
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[268px_minmax(0,1fr)]">
+      <Jump pages={pages} open={jumpOpen} onOpenChange={setJumpOpen} />
       <aside className="sticky top-0 hidden h-dvh border-r bg-sidebar lg:block">
-        <SidebarBody {...props} />
+        <SidebarBody {...props} onSearch={() => setJumpOpen(true)} />
       </aside>
 
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-sidebar/95 px-4 backdrop-blur lg:hidden">
@@ -97,7 +102,14 @@ export function AppShell(props: ShellProps) {
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-[284px] p-0 sm:max-w-[284px]">
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SidebarBody {...props} onNavigate={() => setMobileOpen(false)} />
+          <SidebarBody
+            {...props}
+            onNavigate={() => setMobileOpen(false)}
+            onSearch={() => {
+              setMobileOpen(false);
+              setJumpOpen(true);
+            }}
+          />
         </SheetContent>
       </Sheet>
 
@@ -129,7 +141,7 @@ function Brand({ appName, orgName, compact }: { appName: string; orgName: string
   );
 }
 
-function SidebarBody(props: ShellProps & { onNavigate?: () => void }) {
+function SidebarBody(props: ShellProps & { onNavigate?: () => void; onSearch: () => void }) {
   const pathname = usePathname();
   const isActive = (href: string) => (href === "/home" ? pathname === "/home" : pathname.startsWith(href));
 
@@ -146,7 +158,19 @@ function SidebarBody(props: ShellProps & { onNavigate?: () => void }) {
         <ClanSwitcher {...props} />
       </div>
 
-      <nav className="mt-5 flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Main">
+      <div className="mt-3 px-3">
+        <button
+          type="button"
+          onClick={props.onSearch}
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:text-ink"
+        >
+          <Search className="size-4" aria-hidden />
+          <span className="flex-1 text-left">Search</span>
+          <kbd className="hidden rounded border bg-muted px-1.5 text-[11px] lg:inline">Ctrl K</kbd>
+        </button>
+      </div>
+
+      <nav className="mt-4 flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Main">
         {props.nav.map((item) => (
           <NavLink key={item.key} item={item} active={isActive(item.href)} onNavigate={props.onNavigate} />
         ))}
