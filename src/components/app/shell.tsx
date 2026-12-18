@@ -24,6 +24,7 @@ import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/app/bits";
 import { Jump } from "@/components/app/jump";
+import { NavProgress } from "@/components/app/nav-progress";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -87,6 +88,7 @@ export function AppShell(props: ShellProps) {
   const pages = [...props.nav, ...props.footerNav].map((n) => ({ label: n.label, href: n.href }));
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[268px_minmax(0,1fr)]">
+      <NavProgress />
       <Jump pages={pages} open={jumpOpen} onOpenChange={setJumpOpen} />
       <aside className="sticky top-0 hidden h-dvh border-r bg-sidebar lg:block">
         <SidebarBody {...props} onSearch={() => setJumpOpen(true)} />

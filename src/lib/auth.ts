@@ -17,7 +17,7 @@ const adminEmails = (process.env.ADMIN_EMAILS ?? "")
 const openSignup = process.env.OPEN_SIGNUP === "true";
 
 const trustedOrigins = [
-  process.env.BETTER_AUTH_URL,
+  process.env.VERCEL && /localhost|127\.0\.0\.1/.test(process.env.BETTER_AUTH_URL ?? "") ? undefined : process.env.BETTER_AUTH_URL,
   process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
   process.env.VERCEL_BRANCH_URL && `https://${process.env.VERCEL_BRANCH_URL}`,
   process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`,
@@ -34,7 +34,8 @@ async function resolveSignup(email: string): Promise<"admin" | "member"> {
 
 export const auth = betterAuth({
   appName: APP_NAME,
-  baseURL: process.env.BETTER_AUTH_URL,
+  // A leftover localhost address on a Vercel deploy would break sign-in; let Better Auth detect the host instead.
+  baseURL: process.env.VERCEL && /localhost|127\.0\.0\.1/.test(process.env.BETTER_AUTH_URL ?? "") ? undefined : process.env.BETTER_AUTH_URL,
   trustedOrigins,
   database: drizzleAdapter(db, {
     provider: "pg",
@@ -74,6 +75,8 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,
+    // Skips a database lookup on most page loads.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   databaseHooks: {
     user: {

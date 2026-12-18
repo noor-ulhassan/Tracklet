@@ -25,6 +25,8 @@ function connect(): Database {
     const client = postgres(url, {
       prepare: false, // required for pooled connections (Neon, Supabase pgbouncer)
       max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+      idle_timeout: 20,
+      connect_timeout: 10,
     });
     return drizzlePostgres(client, { schema });
   }

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { membership, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { appUrl } from "@/lib/brand";
+import { appUrl } from "@/lib/app-url";
 import { newToken } from "@/lib/id";
 import { run, UserError, zId, zOptionalText } from "@/server/action-utils";
 import { assertAdmin, assertClanRole, assertSignedIn } from "@/server/session";
@@ -72,6 +72,6 @@ export async function createResetLink(input: { userId: string; clanId?: string }
       identifier: `reset-password:${token}`,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
-    return { link: appUrl(`/reset-password?token=${token}`) };
+    return { link: await appUrl(`/reset-password?token=${token}`) };
   }, "Reset link created");
 }

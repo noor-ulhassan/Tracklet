@@ -191,3 +191,11 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { transition-
 button:not(:disabled):active { transform: translateY(1px); }
 * { scrollbar-width: thin; scrollbar-color: #c9d1cd transparent; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button:active { transform: none !important; } }
+
+@keyframes nav-load {
+  from { transform: scaleX(0.05); }
+  to { transform: scaleX(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[nav-load"] { animation: none; transform: scaleX(0.6); }
+}

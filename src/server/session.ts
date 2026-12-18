@@ -9,10 +9,15 @@ import { auth } from "@/lib/auth";
 
 export const ACTIVE_CLAN_COOKIE = "tracklet_clan";
 
-export const getCurrentUser = cache(async (): Promise<User | null> => {
+const getSessionUserId = cache(async (): Promise<string | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return null;
-  const [row] = await db.select().from(user).where(eq(user.id, session.user.id));
+  return session?.user.id ?? null;
+});
+
+export const getCurrentUser = cache(async (): Promise<User | null> => {
+  const id = await getSessionUserId();
+  if (!id) return null;
+  const [row] = await db.select().from(user).where(eq(user.id, id));
   return row ?? null;
 });
 
@@ -28,21 +33,22 @@ export type ClanAccess = Pick<Clan, "id" | "name" | "slug" | "track"> & {
   viaAdmin: boolean;
 };
 
-/** Every clan the user can open, with the role they hold in it. */
-export const getClanAccess = cache(async (userId: string, isAdmin: boolean): Promise<ClanAccess[]> => {
-  const owned = await db
-    .select({
-      id: clan.id,
-      name: clan.name,
-      slug: clan.slug,
-      track: clan.track,
-      role: membership.role,
-    })
+const ownedClans = cache(async (userId: string) =>
+  db
+    .select({ id: clan.id, name: clan.name, slug: clan.slug, track: clan.track, role: membership.role })
     .from(membership)
     .innerJoin(clan, eq(clan.id, membership.clanId))
     .where(and(eq(membership.userId, userId), isNull(clan.archivedAt)))
-    .orderBy(asc(clan.name));
+    .orderBy(asc(clan.name)),
+);
 
+/** Every clan the user can open, with the role they hold in it. */
+export const getClanAccess = cache(async (userId: string, isAdmin: boolean): Promise<ClanAccess[]> => {
+  const owned = await ownedClans(userId);
+  return withAdminClans(owned, isAdmin);
+});
+
+async function withAdminClans(owned: Awaited<ReturnType<typeof ownedClans>>, isAdmin: boolean): Promise<ClanAccess[]> {
   const result: ClanAccess[] = owned.map((c) => ({ ...c, viaAdmin: false }));
   if (isAdmin) {
     const all = await db
@@ -55,7 +61,7 @@ export const getClanAccess = cache(async (userId: string, isAdmin: boolean): Pro
     }
   }
   return result;
-});
+}
 
 export type Viewer = {
   user: User;
@@ -66,9 +72,13 @@ export type Viewer = {
 };
 
 export const getViewer = cache(async (): Promise<Viewer> => {
-  const current = await requireUser();
+  const id = await getSessionUserId();
+  if (!id) redirect("/login");
+  // The user row and their memberships don't depend on each other, so fetch them together.
+  const [current, owned] = await Promise.all([getCurrentUser(), ownedClans(id)]);
+  if (!current) redirect("/login");
   const isAdmin = current.role === "admin";
-  const clans = await getClanAccess(current.id, isAdmin);
+  const clans = await withAdminClans(owned, isAdmin);
   const wanted = (await cookies()).get(ACTIVE_CLAN_COOKIE)?.value;
   const active = clans.find((c) => c.id === wanted) ?? clans[0] ?? null;
   return { user: current, isAdmin, clans, clan: active };

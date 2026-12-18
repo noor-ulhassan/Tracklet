@@ -5,7 +5,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { assignment, clan, CLAN_ROLES, invite, membership, task, user } from "@/db/schema";
-import { APP_NAME, appUrl } from "@/lib/brand";
+import { appUrl } from "@/lib/app-url";
+import { APP_NAME } from "@/lib/brand";
 import { sendEmail } from "@/lib/email";
 import { newToken } from "@/lib/id";
 import { run, UserError, zId } from "@/server/action-utils";
@@ -68,7 +69,7 @@ export async function inviteToClan(input: { clanId: string; emails: string; role
         token = newToken();
         await db.insert(invite).values({ clanId, email, role, token, invitedById: inviter.id });
       }
-      const link = appUrl(`/invite/${token}`);
+      const link = await appUrl(`/invite/${token}`);
       const { sent } = await sendEmail({
         to: email,
         subject: `${inviter.name} added you to ${target?.name ?? "a clan"} on ${APP_NAME}`,
