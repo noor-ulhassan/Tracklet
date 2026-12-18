@@ -68,6 +68,7 @@ Using a custom domain? Set `BETTER_AUTH_URL` to it, for example `https://trackle
 | `BETTER_AUTH_SECRET` | Yes | Signs sessions. |
 | `BETTER_AUTH_URL` | Custom domains | Public address of the site. Detected on Vercel otherwise. |
 | `ADMIN_EMAILS` | Yes | The only emails that can become workspace admins. |
+| `JOIN_CODE` | No | One shared code you post in the group. People a mentor added can sign up at `/signup` with their email plus this code, with no personal link needed. |
 | `OPEN_SIGNUP` | No | `true` lets anyone sign up without an invite. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | No | Sends invite and password reset emails through Resend. Without them, Tracklet shows links for mentors to share. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Adds "Continue with Google". Redirect URI: `<site>/api/auth/callback/google`. |

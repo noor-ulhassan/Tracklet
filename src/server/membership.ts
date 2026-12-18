@@ -5,12 +5,12 @@ import { assignment, clan, invite, membership, task, user, type ClanRole } from 
 import { today } from "@/lib/dates";
 import { notify } from "@/server/notify";
 
-/** True when this exact invite link is still open and was issued for this email. */
-export async function hasPendingInvite(email: string, token: string) {
+/** True when an invite is still open for this email, and for this exact link when one is given. */
+export async function hasPendingInvite(email: string, token?: string) {
   const [row] = await db
     .select({ id: invite.id })
     .from(invite)
-    .where(and(eq(invite.email, email.toLowerCase()), eq(invite.token, token), isNull(invite.acceptedAt)))
+    .where(and(eq(invite.email, email.toLowerCase()), token ? eq(invite.token, token) : undefined, isNull(invite.acceptedAt)))
     .limit(1);
   return Boolean(row);
 }

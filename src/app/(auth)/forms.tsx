@@ -120,11 +120,13 @@ export function SignupForm({
   google,
   lockedEmail,
   inviteToken,
+  needsCode,
 }: {
   next: string;
   google: boolean;
   lockedEmail?: string;
   inviteToken?: string;
+  needsCode?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -141,7 +143,12 @@ export function SignupForm({
           email: lockedEmail ?? String(form.get("email")).trim(),
           password: String(form.get("password")),
         },
-        { headers: inviteToken ? { "x-invite-token": inviteToken } : undefined },
+        {
+          headers: {
+            ...(inviteToken ? { "x-invite-token": inviteToken } : {}),
+            ...(needsCode ? { "x-join-code": String(form.get("code") ?? "") } : {}),
+          },
+        },
       );
       if (error) {
         setError(
@@ -177,6 +184,11 @@ export function SignupForm({
       <Field id="password" label="Password" hint={<span className="text-xs text-muted-foreground">8 characters or more</span>}>
         <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} />
       </Field>
+      {needsCode ? (
+        <Field id="code" label="Join code" hint={<span className="text-xs text-muted-foreground">From your mentor</span>}>
+          <Input id="code" name="code" autoComplete="off" required />
+        </Field>
+      ) : null}
       <FormError message={error} />
       <Submit pending={pending}>Create account</Submit>
     </form>
