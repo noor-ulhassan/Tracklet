@@ -159,12 +159,32 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
       .from(task)
       .where(and(eq(task.clanId, data.clanId), inArray(task.roadmapItem, data.refs)));
     const alreadyClan = new Set(existing.filter((e) => e.audience === "clan").map((e) => e.ref));
+    // For "only some mentees", reuse the earlier task from the same roadmap item instead of making a twin.
+    const selectedTasks = data.audience === "selected"
+      ? await db
+          .select({ id: task.id, ref: task.roadmapItem })
+          .from(task)
+          .where(and(eq(task.clanId, data.clanId), eq(task.audience, "selected"), inArray(task.roadmapItem, data.refs)))
+      : [];
+    const selectedByRef = new Map(selectedTasks.map((t) => [t.ref, t.id]));
 
     let created = 0;
     for (const p of picked) {
       const { roadmap, item } = p!;
       const ref = `${roadmap.id}/${item.id}`;
       if (data.audience === "clan" && alreadyClan.has(ref)) continue;
+      if (data.audience === "selected") {
+        // Whole-clan copies already reach every mentee; selected copies get the new people added.
+        if (alreadyClan.has(ref)) continue;
+        const earlier = selectedByRef.get(ref);
+        if (earlier) {
+          const before = await db.select({ id: assignment.id }).from(assignment).where(eq(assignment.taskId, earlier));
+          await assignAndNotify(earlier, item.title, targets);
+          const after = await db.select({ id: assignment.id }).from(assignment).where(eq(assignment.taskId, earlier));
+          if (after.length > before.length) created++;
+          continue;
+        }
+      }
       const brief = [item.pace ? `Suggested pace: ${item.pace}.` : null, item.brief].filter(Boolean).join("\n\n") || null;
       const [row] = await db
         .insert(task)

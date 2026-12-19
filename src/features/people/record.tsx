@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Plus, Route } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { ROADMAPS } from "@/data/roadmaps";
 import { notFound } from "next/navigation";
 import { Avatar, EmptyState, KIND_META, KindIcon, Panel, Stat, StatusPill } from "@/components/app/bits";
 import { dueLabel, formatDay, formatMeetingTime, formatShortDate, dayKey, timeAgo, today } from "@/lib/dates";
@@ -42,6 +45,10 @@ export async function MenteeRecord({
     ? await Promise.all([getMenteeWork(clanId, userId), getAttendanceHistory(clanId, userId)])
     : [[], []];
   const s = summarize(work);
+  const roadmapProgress = ROADMAPS.map((r) => {
+    const items = work.filter((w) => w.roadmapItem?.startsWith(`${r.id}/`));
+    return { id: r.id, title: r.title, total: items.length, done: items.filter((w) => w.bucket === "done").length, items };
+  }).filter((r) => r.total > 0);
   const todayKey = today();
 
   const contact: React.ReactNode[] = [
@@ -79,9 +86,19 @@ export async function MenteeRecord({
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">{contact}</p>
           </div>
         </div>
-        {isMentee || viewer.isAdmin ? (
-          <ResetLinkButton userId={person.id} clanId={clanId} name={person.name} />
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {isMentee ? (
+            <>
+              <Link href={`/tasks/new?from=roadmap&mentee=${person.id}`} className={buttonVariants({ variant: "outline" })}>
+                <Route /> Assign from a roadmap
+              </Link>
+              <Link href={`/tasks/new?mentee=${person.id}`} className={buttonVariants()}>
+                <Plus /> Assign a task
+              </Link>
+            </>
+          ) : null}
+          {isMentee || viewer.isAdmin ? <ResetLinkButton userId={person.id} clanId={clanId} name={person.name} /> : null}
+        </div>
       </header>
 
       {isMentee ? (
@@ -98,7 +115,38 @@ export async function MenteeRecord({
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="min-w-0 space-y-6">
-              <Panel title="Tasks">
+              {roadmapProgress.length > 0 ? (
+                <Panel title="Roadmap progress">
+                  <ul className="divide-y">
+                    {roadmapProgress.map((r) => (
+                      <li key={r.id} className="px-5 py-4">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="font-medium text-ink">{r.title}</p>
+                          <p className="text-sm text-muted-foreground tabular">
+                            {r.done} of {r.total} assigned done
+                          </p>
+                        </div>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={r.done} aria-valuemin={0} aria-valuemax={r.total}>
+                          <div className="h-full rounded-full bg-pine" style={{ width: `${(r.done / r.total) * 100}%` }} />
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {r.items.map((i) => i.title).slice(0, 3).join(", ")}
+                          {r.items.length > 3 ? ` and ${r.items.length - 3} more` : ""}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              ) : null}
+
+              <Panel
+                title="Tasks"
+                action={
+                  <Link href={`/tasks/new?mentee=${person.id}`} className="text-sm font-medium text-pine hover:underline">
+                    Assign a task
+                  </Link>
+                }
+              >
                 {work.length === 0 ? (
                   <EmptyState title="No tasks yet">Tasks assigned to {firstName} will appear here.</EmptyState>
                 ) : (

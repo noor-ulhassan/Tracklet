@@ -22,19 +22,24 @@ export function RoadmapPicker({
   roadmaps,
   mentees,
   assigned,
+  given,
+  presetMenteeId,
 }: {
   clanId: string;
   roadmaps: Roadmap[];
   mentees: { id: string; name: string }[];
   /** "roadmap/item" refs already assigned to the whole clan. */
   assigned: string[];
+  /** ref -> mentee ids who already have that item. */
+  given: Record<string, string[]>;
+  presetMenteeId?: string;
 }) {
   const router = useRouter();
   const [pending, act] = useAction();
   const [roadmapId, setRoadmapId] = useState(roadmaps[0].id);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
-  const [audience, setAudience] = useState<Audience>("clan");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [audience, setAudience] = useState<Audience>(presetMenteeId ? "selected" : "clan");
+  const [picked, setPicked] = useState<Set<string>>(new Set(presetMenteeId ? [presetMenteeId] : []));
   const [dueDate, setDueDate] = useState("");
   const [points, setPoints] = useState("10");
   const done = useMemo(() => new Set(assigned), [assigned]);
@@ -47,6 +52,13 @@ export function RoadmapPicker({
   }, [roadmap]);
 
   const refOf = (itemId: string) => `${roadmap.id}/${itemId}`;
+  /** True when everyone this would go to already has the item. */
+  const hasIt = (ref: string) => {
+    if (audience === "clan") return done.has(ref);
+    if (done.has(ref)) return true;
+    return picked.size > 0 && [...picked].every((id) => given[ref]?.includes(id));
+  };
+  const hasItLabel = audience === "clan" ? "Assigned to the clan" : picked.size === 1 ? "Already assigned to them" : "Already assigned";
   const countIn = (r: Roadmap) => r.items.filter((i) => chosen.has(`${r.id}/${i.id}`)).length;
 
   function flip(set: Set<string>, key: string, on: boolean) {
@@ -57,7 +69,7 @@ export function RoadmapPicker({
   }
 
   function toggleSection(items: Roadmap["items"]) {
-    const open = items.filter((i) => !(audience === "clan" && done.has(refOf(i.id))));
+    const open = items.filter((i) => !hasIt(refOf(i.id)));
     const all = open.every((i) => chosen.has(refOf(i.id)));
     setChosen((prev) => {
       const next = new Set(prev);
@@ -125,7 +137,7 @@ export function RoadmapPicker({
 
       <div className="space-y-5">
         {sections.map(([section, items]) => {
-          const open = items.filter((i) => !(audience === "clan" && done.has(refOf(i.id))));
+          const open = items.filter((i) => !hasIt(refOf(i.id)));
           const all = open.length > 0 && open.every((i) => chosen.has(refOf(i.id)));
           return (
             <Panel
@@ -142,7 +154,7 @@ export function RoadmapPicker({
               <ul className="divide-y">
                 {items.map((item) => {
                   const ref = refOf(item.id);
-                  const already = audience === "clan" && done.has(ref);
+                  const already = hasIt(ref);
                   const Icon = KIND_META[item.kind].icon;
                   return (
                     <li key={item.id}>
@@ -163,7 +175,7 @@ export function RoadmapPicker({
                             <span className="font-medium text-ink">{item.title}</span>
                             {already ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 text-xs font-medium text-mint-ink">
-                                <Check className="size-3" /> Assigned to the clan
+                                <Check className="size-3" /> {hasItLabel}
                               </span>
                             ) : null}
                           </span>

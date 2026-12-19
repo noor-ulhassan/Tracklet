@@ -18,6 +18,7 @@ export async function getMenteeWork(clanId: string, userId: string) {
       updatedAt: assignment.updatedAt,
       taskId: task.id,
       title: task.title,
+      roadmapItem: task.roadmapItem,
       kind: task.kind,
       dueDate: task.dueDate,
       points: task.points,

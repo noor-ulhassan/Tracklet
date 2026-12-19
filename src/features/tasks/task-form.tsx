@@ -50,10 +50,12 @@ export function TaskForm({
   clanId,
   mentees,
   task,
+  presetMenteeId,
 }: {
   clanId: string;
   mentees: { id: string; name: string }[];
   task?: TaskFormValues;
+  presetMenteeId?: string;
 }) {
   const router = useRouter();
   const [pending, act] = useAction();
@@ -65,8 +67,8 @@ export function TaskForm({
   const [resourceUrl, setResourceUrl] = useState(task?.resourceUrl ?? "");
   const [brief, setBrief] = useState(task?.brief ?? "");
   const [deliverable, setDeliverable] = useState(task?.deliverable ?? "");
-  const [audience, setAudience] = useState<Audience>(task?.audience ?? "clan");
-  const [picked, setPicked] = useState<Set<string>>(new Set(task?.menteeIds ?? []));
+  const [audience, setAudience] = useState<Audience>(task?.audience ?? (presetMenteeId ? "selected" : "clan"));
+  const [picked, setPicked] = useState<Set<string>>(new Set(task?.menteeIds ?? (presetMenteeId ? [presetMenteeId] : [])));
 
   function toggle(id: string, on: boolean) {
     setPicked((prev) => {
