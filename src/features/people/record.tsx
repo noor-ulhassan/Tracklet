@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Plus, Route } from "lucide-react";
+import { AssignDrawer } from "@/features/tasks/assign-drawer";
 import { buttonVariants } from "@/components/ui/button";
 import { ROADMAPS } from "@/data/roadmaps";
 import { notFound } from "next/navigation";
@@ -89,12 +90,12 @@ export async function MenteeRecord({
         <div className="flex flex-wrap items-center gap-2">
           {isMentee ? (
             <>
-              <Link href={`/tasks/new?from=roadmap&mentee=${person.id}`} className={buttonVariants({ variant: "outline" })}>
+              <AssignDrawer menteeId={person.id} menteeName={person.name} className={buttonVariants({ variant: "outline" })}>
                 <Route /> Assign from a roadmap
-              </Link>
-              <Link href={`/tasks/new?mentee=${person.id}`} className={buttonVariants()}>
+              </AssignDrawer>
+              <AssignDrawer menteeId={person.id} menteeName={person.name} startOn="own" className={buttonVariants()}>
                 <Plus /> Assign a task
-              </Link>
+              </AssignDrawer>
             </>
           ) : null}
           {isMentee || viewer.isAdmin ? <ResetLinkButton userId={person.id} clanId={clanId} name={person.name} /> : null}
@@ -142,9 +143,9 @@ export async function MenteeRecord({
               <Panel
                 title="Tasks"
                 action={
-                  <Link href={`/tasks/new?mentee=${person.id}`} className="text-sm font-medium text-pine hover:underline">
+                  <AssignDrawer menteeId={person.id} menteeName={person.name} startOn="own" className="text-sm font-medium text-pine hover:underline">
                     Assign a task
-                  </Link>
+                  </AssignDrawer>
                 }
               >
                 {work.length === 0 ? (

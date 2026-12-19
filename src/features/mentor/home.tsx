@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { CalendarDays, Plus, Route } from "lucide-react";
-import { Avatar, EmptyState, Panel, Stat } from "@/components/app/bits";
+import { AlertTriangle, ArrowRight, CalendarDays, ClipboardCheck, Flag, Inbox, Plus, Users } from "lucide-react";
+import { AssignDrawer } from "@/features/tasks/assign-drawer";
+import { Avatar, EmptyState, Panel } from "@/components/app/bits";
 import { buttonVariants } from "@/components/ui/button";
-import { addDays, formatLongDay, formatMeetingTime, formatShortDate, timeAgo, today, weekOf } from "@/lib/dates";
+import { addDays, formatMeetingTime, formatShortDate, timeAgo, today, weekOf } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { getClanAttendanceRate, getMenteeRoster, getRecentActivity, getReviewQueue, getTaskBoard } from "@/server/queries/mentor";
 import { getUpcomingMeetings } from "@/server/queries/shared";
@@ -61,24 +62,19 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
 
   return (
     <div className="space-y-8">
-      <section className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {formatLongDay(todayKey)}, {clan.name}
-          </p>
-          <h1 className="mt-2 max-w-[26ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
-            {sentence}
+      <section className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0">
+          <h1 className="font-heading text-[2rem] leading-tight font-semibold tracking-[-0.03em] text-ink">
+            Good to see you, {viewer.user.name.split(" ")[0]}
           </h1>
+          <p className="mt-1.5 text-[0.95rem] text-muted-foreground">{sentence}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/tasks/new" className={buttonVariants({ size: "lg" })}>
-            <Plus /> New task
-          </Link>
-          <Link href="/tasks/new?from=roadmap" className={buttonVariants({ size: "lg", variant: "outline" })}>
-            <Route /> From a roadmap
-          </Link>
-          <Link href="/attendance" className={buttonVariants({ size: "lg", variant: "outline" })}>
-            <CalendarDays /> Take attendance
+          <AssignDrawer className={buttonVariants({ size: "lg", variant: "outline" })}>
+            <Plus /> Assign task
+          </AssignDrawer>
+          <Link href="/reviews" className={buttonVariants({ size: "lg" })}>
+            <ClipboardCheck /> Review submissions
           </Link>
         </div>
       </section>
@@ -109,12 +105,47 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         </Panel>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-2xl border bg-card px-6 py-5 md:grid-cols-4 md:gap-x-0 md:divide-x md:[&>*]:px-6 md:[&>*:first-child]:pl-0">
-        <Stat label="Mentees" value={roster.length} />
-        <Stat label="Waiting for review" value={<span className={queue.length ? "text-iris-ink" : undefined}>{queue.length}</span>} hint={queue[0]?.submittedAt ? `Oldest sent ${timeAgo(queue[0].submittedAt)}` : undefined} />
-        <Stat label="Overdue tasks" value={<span className={overdueTotal ? "text-late" : undefined}>{overdueTotal}</span>} hint={`Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`} />
-        <Stat label="Attendance" value={formatPercent(avgAttendance)} hint="Late counts, excused is left out" />
+      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {[
+          { label: "Awaiting review", value: queue.length, icon: ClipboardCheck, href: "/reviews", hint: "Open the review queue", tone: queue.length ? "text-pine" : "" },
+          { label: "Needs attention", value: attention.length, icon: AlertTriangle, href: "/people", hint: "See who needs support", tone: attention.length ? "text-late" : "" },
+          { label: "Overdue tasks", value: overdueTotal, icon: Flag, href: "/tasks", hint: `Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`, tone: overdueTotal ? "text-late" : "" },
+          { label: "Attendance", value: formatPercent(avgAttendance), icon: Users, href: "/attendance", hint: "Late counts, excused is left out", tone: "" },
+        ].map((c) => (
+          <Link
+            key={c.label}
+            href={c.href}
+            className="group flex min-h-40 flex-col justify-between rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-px hover:border-pine/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-pine"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium text-muted-foreground">{c.label}</span>
+              <span className="grid size-10 place-items-center rounded-xl bg-pine-wash text-pine">
+                <c.icon className="size-5" />
+              </span>
+            </div>
+            <p className={cn("mt-3 font-heading text-4xl font-semibold tracking-tight text-ink tabular", c.tone)}>{c.value}</p>
+            <span className="mt-3 flex items-center justify-between border-t pt-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-pine">
+              {c.hint}
+              <ArrowRight className="size-4" />
+            </span>
+          </Link>
+        ))}
       </section>
+
+      {roster.some((r) => r.total === 0) ? (
+        <AssignDrawer className="flex w-full items-center justify-between gap-3 rounded-2xl border border-pine/25 bg-pine-wash px-4 py-3 text-left transition-colors hover:border-pine/50">
+          <span className="inline-flex items-center gap-2 text-sm text-pine-deep">
+            <Inbox className="size-4 shrink-0" />
+            <span>
+              <strong className="font-semibold">{roster.filter((r) => r.total === 0).length}</strong>{" "}
+              {roster.filter((r) => r.total === 0).length === 1 ? "mentee has" : "mentees have"} no tasks yet. Assign work to get them started.
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-pine">
+            Assign <ArrowRight className="size-4" />
+          </span>
+        </AssignDrawer>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">

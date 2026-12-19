@@ -5,7 +5,8 @@ import { requireClan } from "@/server/session";
 
 export const metadata: Metadata = { title: "People" };
 
-export default async function PeoplePage() {
+export default async function PeoplePage({ searchParams }: PageProps<"/people">) {
   const viewer = await requireClan();
-  return viewer.clan.role === "mentor" ? <MentorPeople viewer={viewer} /> : <MyClan viewer={viewer} />;
+  const { filter } = await searchParams;
+  return viewer.clan.role === "mentor" ? <MentorPeople viewer={viewer} filter={Array.isArray(filter) ? filter[0] : filter} /> : <MyClan viewer={viewer} />;
 }

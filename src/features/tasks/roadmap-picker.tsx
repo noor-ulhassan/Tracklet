@@ -24,6 +24,7 @@ export function RoadmapPicker({
   assigned,
   given,
   presetMenteeId,
+  onDone,
 }: {
   clanId: string;
   roadmaps: Roadmap[];
@@ -33,6 +34,8 @@ export function RoadmapPicker({
   /** ref -> mentee ids who already have that item. */
   given: Record<string, string[]>;
   presetMenteeId?: string;
+  /** Called after the tasks are saved. Without it the page goes back to the task list. */
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const [pending, act] = useAction();
@@ -93,7 +96,7 @@ export function RoadmapPicker({
           audience,
           menteeIds: audience === "selected" ? [...picked] : [],
         }),
-      { onSuccess: () => router.push("/tasks") },
+      { onSuccess: () => (onDone ? onDone() : router.push("/tasks")) },
     );
   }
 

@@ -51,11 +51,14 @@ export function TaskForm({
   mentees,
   task,
   presetMenteeId,
+  onDone,
 }: {
   clanId: string;
   mentees: { id: string; name: string }[];
   task?: TaskFormValues;
   presetMenteeId?: string;
+  /** Called after saving instead of opening the task page, e.g. to close a drawer. */
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const [pending, act] = useAction();
@@ -96,7 +99,7 @@ export function TaskForm({
     if (task) {
       act(() => updateTask({ ...input, taskId: task.id }), { onSuccess: () => router.push(`/tasks/${task.id}`) });
     } else {
-      act(() => createTask({ ...input, clanId }), { onSuccess: (data) => router.push(`/tasks/${data.id}`) });
+      act(() => createTask({ ...input, clanId }), { onSuccess: (data) => (onDone ? onDone() : router.push(`/tasks/${data.id}`)) });
     }
   }
 
