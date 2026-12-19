@@ -108,7 +108,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
       <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[
           { label: "Awaiting review", value: queue.length, icon: ClipboardCheck, href: "/reviews", hint: "Open the review queue", tone: queue.length ? "text-pine" : "" },
-          { label: "Needs attention", value: attention.length, icon: AlertTriangle, href: "/people", hint: "See who needs support", tone: attention.length ? "text-late" : "" },
+          { label: "Needs attention", value: attention.length, icon: AlertTriangle, href: "/people?filter=attention", hint: "See who needs support", tone: attention.length ? "text-late" : "" },
           { label: "Overdue tasks", value: overdueTotal, icon: Flag, href: "/tasks", hint: `Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`, tone: overdueTotal ? "text-late" : "" },
           { label: "Attendance", value: formatPercent(avgAttendance), icon: Users, href: "/attendance", hint: "Late counts, excused is left out", tone: "" },
         ].map((c) => (
@@ -150,6 +150,64 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
           <Panel
+            title="Your next check-ins"
+            action={
+              attention.length > 0 ? (
+                <Link href="/people?filter=attention" className="text-sm font-medium text-pine hover:underline">
+                  See everyone
+                </Link>
+              ) : null
+            }
+          >
+            {attention.length === 0 ? (
+              <EmptyState title="Everyone is on track">
+                Mentees with overdue tasks or no activity for five days show up here, with what to do next.
+              </EmptyState>
+            ) : (
+              <ul className="space-y-2.5 p-4">
+                {attention.map((r) => {
+                  const standing = standingOf(r.overdue);
+                  const next =
+                    r.counts.waiting > 0
+                      ? "Review the work they sent in"
+                      : r.overdue > 0
+                        ? `Help them catch up on ${r.overdue} overdue ${r.overdue === 1 ? "task" : "tasks"}`
+                        : "Plan a check-in to see how they are doing";
+                  return (
+                    <li key={r.id}>
+                      <Link
+                        href={`/people/${r.id}`}
+                        className="group flex items-center gap-4 rounded-xl border bg-muted/30 p-4 transition-colors hover:border-pine/40 hover:bg-muted/60"
+                      >
+                        <Avatar name={r.name} image={r.image} size="lg" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-semibold text-ink">{r.name}</p>
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-xs font-medium",
+                                r.overdue === 0 ? "bg-muted text-muted-foreground" : standing.tone === "warn" ? "bg-butter text-butter-ink" : "bg-coral text-coral-ink",
+                              )}
+                            >
+                              {r.overdue > 0 ? standing.label : "Quiet for 5+ days"}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-pine">
+                            {next} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                          </p>
+                        </div>
+                        <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                          {r.lastActiveAt ? `Active ${timeAgo(r.lastActiveAt)}` : "No activity yet"}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel
             title="Waiting for review"
             action={
               queue.length > 0 ? (
@@ -172,7 +230,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
                         {r.menteeName}, sent {r.submittedAt ? timeAgo(r.submittedAt) : "recently"}
                       </p>
                     </div>
-                    <Link href={`/assignments/${r.id}`} className={buttonVariants({ size: "sm" })}>
+                    <Link href="/reviews" className={buttonVariants({ size: "sm" })}>
                       Review
                     </Link>
                   </li>
@@ -181,40 +239,6 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
             )}
           </Panel>
 
-          <Panel title="Needs a check-in">
-            {attention.length === 0 ? (
-              <EmptyState title="No one is falling behind">
-                Mentees with overdue tasks or no activity for five days show up here.
-              </EmptyState>
-            ) : (
-              <ul className="divide-y">
-                {attention.map((r) => {
-                  const standing = standingOf(r.overdue);
-                  return (
-                    <li key={r.id}>
-                      <Link href={`/people/${r.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/60">
-                        <Avatar name={r.name} image={r.image} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-ink">{r.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {r.lastActiveAt ? `Last active ${timeAgo(r.lastActiveAt)}` : "No activity yet"}
-                          </p>
-                        </div>
-                        <span
-                          className={cn(
-                            "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                            standing.tone === "good" ? "bg-muted text-muted-foreground" : standing.tone === "warn" ? "bg-butter text-butter-ink" : "bg-coral text-coral-ink",
-                          )}
-                        >
-                          {r.overdue > 0 ? standing.label : "Quiet for 5+ days"}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
 
           <Panel title="Recent activity">
             {recent.length === 0 ? (
@@ -240,6 +264,27 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         </div>
 
         <aside className="space-y-6">
+          <Panel title="Go straight to" bodyClassName="space-y-2 p-4">
+            {[
+              { href: "/reviews", title: "Review submissions", hint: "Read the work, leave feedback, move to the next one." },
+              { href: "/attendance", title: "Take attendance", hint: "Schedule a session or mark who came." },
+              { href: "/tasks/new?from=roadmap", title: "Pick from a roadmap", hint: "Assign the next step to the clan." },
+              { href: "/announcements", title: "Post an announcement", hint: "Everyone in the clan sees it on their home." },
+            ].map((q) => (
+              <Link
+                key={q.href}
+                href={q.href}
+                className="group flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-pine-wash"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-ink">{q.title}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{q.hint}</span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-pine transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            ))}
+          </Panel>
+
           <Panel title="Coming up">
             {upcoming.length === 0 ? (
               <div className="px-5 py-4 text-sm text-muted-foreground">

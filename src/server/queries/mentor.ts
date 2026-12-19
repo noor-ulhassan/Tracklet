@@ -226,6 +226,75 @@ export async function getReviewQueue(clanId: string) {
 }
 export type ReviewItem = Awaited<ReturnType<typeof getReviewQueue>>[number];
 
+/**
+ * Everything the review page needs in one go: work waiting on the mentor, work sent back and
+ * waiting on the mentee, and what was reviewed in the last two weeks. Each item carries its last
+ * few daily log entries so the mentor can judge the work without opening another page.
+ */
+export async function getReviewBoard(clanId: string) {
+  const since = new Date(Date.now() - 14 * 86_400_000);
+  const rows = await db
+    .select({
+      id: assignment.id,
+      status: assignment.status,
+      submittedAt: assignment.submittedAt,
+      reviewedAt: assignment.reviewedAt,
+      submissionUrl: assignment.submissionUrl,
+      submissionNote: assignment.submissionNote,
+      pointsAwarded: assignment.pointsAwarded,
+      taskTitle: task.title,
+      kind: task.kind,
+      points: task.points,
+      dueDate: task.dueDate,
+      menteeId: user.id,
+      menteeName: user.name,
+      menteeImage: user.image,
+    })
+    .from(assignment)
+    .innerJoin(task, eq(task.id, assignment.taskId))
+    .innerJoin(user, eq(user.id, assignment.menteeId))
+    .where(
+      and(
+        eq(task.clanId, clanId),
+        sql`(${assignment.status} in ('submitted', 'changes_requested') or (${assignment.status} = 'done' and ${assignment.reviewedAt} >= ${since}))`,
+      ),
+    )
+    .orderBy(asc(assignment.submittedAt));
+
+  const ids = rows.map((r) => r.id);
+  const logs = ids.length
+    ? await db
+        .select({ assignmentId: progressLog.assignmentId, day: progressLog.day, note: progressLog.note, minutes: progressLog.minutes })
+        .from(progressLog)
+        .where(inArray(progressLog.assignmentId, ids))
+        .orderBy(desc(progressLog.day))
+    : [];
+  const byAssignment = new Map<string, typeof logs>();
+  for (const l of logs) {
+    const list = byAssignment.get(l.assignmentId) ?? [];
+    list.push(l);
+    byAssignment.set(l.assignmentId, list);
+  }
+
+  const items = rows.map((r) => {
+    const all = byAssignment.get(r.id) ?? [];
+    return {
+      ...r,
+      logCount: all.length,
+      logMinutes: all.reduce((n, l) => n + (l.minutes ?? 0), 0),
+      recentLogs: all.slice(0, 4).map((l) => ({ day: l.day, note: l.note, minutes: l.minutes })),
+    };
+  });
+  return {
+    waiting: items.filter((i) => i.status === "submitted"),
+    sentBack: items.filter((i) => i.status === "changes_requested"),
+    reviewed: items
+      .filter((i) => i.status === "done")
+      .sort((a, b) => (b.reviewedAt?.getTime() ?? 0) - (a.reviewedAt?.getTime() ?? 0)),
+  };
+}
+export type ReviewBoardItem = Awaited<ReturnType<typeof getReviewBoard>>["waiting"][number];
+
 /* -------------------------------------------------------- attendance -- */
 
 /** Every session in the clan with a tally of its register. */

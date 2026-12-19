@@ -73,7 +73,7 @@ export function AssignDrawer({
         {children}
       </button>
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto bg-paper sm:max-w-2xl">
+      <SheetContent side="right" className="gap-0 overflow-y-auto bg-paper data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
         <SheetHeader className="border-b bg-card px-6 py-5">
           <SheetTitle className="font-heading text-xl">{menteeName ? `Assign work to ${menteeName}` : "Assign work"}</SheetTitle>
           <SheetDescription>
