@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { activity, assignment, membership, progressLog, task, TASK_KINDS } from "@/db/schema";
 import { run, UserError, zId, zOptionalText, zOptionalUrl } from "@/server/action-utils";
+import { getRoadmapItem } from "@/data/roadmaps";
 import { notify } from "@/server/notify";
 import { assertClanRole } from "@/server/session";
 
@@ -124,4 +125,67 @@ export async function deleteTask(taskId: string) {
     await db.delete(task).where(eq(task.id, existing.id));
     return null;
   }, "Task deleted");
+}
+
+const roadmapInput = z.object({
+  clanId: zId,
+  /** "roadmap/item" pairs, e.g. "frontend/html-css". */
+  refs: z.array(z.string().min(3).max(130)).min(1, "Pick at least one task from a roadmap.").max(60),
+  dueDate: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Pick a valid due date."),
+  points: z.number().int().min(0).max(1000).default(10),
+  audience: z.enum(["clan", "selected"]),
+  menteeIds: z.array(zId).default([]),
+});
+
+/**
+ * Assigns tasks straight from a roadmap. Each picked item becomes a task with
+ * its brief, deliverable and links already filled in.
+ */
+export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
+  return run(async () => {
+    const data = roadmapInput.parse(input);
+    const { user } = await assertClanRole(data.clanId, ["mentor"]);
+    const picked = [...new Set(data.refs)].map((ref) => getRoadmapItem(ref.split("/")[0], ref.split("/")[1]));
+    if (picked.some((p) => !p)) throw new UserError("One of those roadmap items no longer exists. Reload the page and try again.");
+    const targets = await targetMentees(data.clanId, data.audience, data.menteeIds);
+
+    // Skip items this audience already has from the roadmap, so a double click never makes duplicates.
+    const existing = await db
+      .select({ ref: task.roadmapItem, audience: task.audience })
+      .from(task)
+      .where(and(eq(task.clanId, data.clanId), inArray(task.roadmapItem, data.refs)));
+    const alreadyClan = new Set(existing.filter((e) => e.audience === "clan").map((e) => e.ref));
+
+    let created = 0;
+    for (const p of picked) {
+      const { roadmap, item } = p!;
+      const ref = `${roadmap.id}/${item.id}`;
+      if (data.audience === "clan" && alreadyClan.has(ref)) continue;
+      const brief = [item.pace ? `Suggested pace: ${item.pace}.` : null, item.brief].filter(Boolean).join("\n\n") || null;
+      const [row] = await db
+        .insert(task)
+        .values({
+          clanId: data.clanId,
+          title: item.title,
+          kind: item.kind,
+          brief,
+          deliverable: item.deliverable ?? null,
+          resources: item.links,
+          roadmapItem: ref,
+          dueDate: data.dueDate,
+          points: data.points,
+          audience: data.audience,
+          createdById: user.id,
+        })
+        .returning({ id: task.id });
+      await assignAndNotify(row.id, item.title, targets);
+      created++;
+    }
+    if (created === 0) throw new UserError("Those tasks are already assigned to the whole clan.");
+    return { created, skipped: picked.length - created };
+  }, "Tasks assigned");
 }

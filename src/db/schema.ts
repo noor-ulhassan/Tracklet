@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   real,
@@ -168,6 +169,10 @@ export const task = pgTable(
     brief: text("brief"),
     deliverable: text("deliverable"),
     resourceUrl: text("resource_url"),
+    // Extra links mentees see with the task: videos, docs, repos.
+    resources: jsonb("resources").$type<{ label: string; url: string }[]>().notNull().default([]),
+    // Set when the task came from a roadmap, e.g. "frontend/html-css".
+    roadmapItem: text("roadmap_item"),
     dueDate: date("due_date", { mode: "string" }),
     estimateHours: real("estimate_hours"),
     points: integer("points").notNull().default(10),

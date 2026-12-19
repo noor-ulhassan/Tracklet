@@ -1,3 +1,4 @@
+import { ResourceList } from "@/components/app/resources";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -103,6 +104,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
                 <ExternalLink className="size-4" /> Open the material
               </a>
             ) : null}
+            <ResourceList resources={t.resources} />
             {t.deliverable ? (
               <div className="rounded-xl bg-muted px-4 py-3">
                 <p className="text-xs font-medium text-muted-foreground">What to hand in</p>

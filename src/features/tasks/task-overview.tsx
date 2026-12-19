@@ -1,3 +1,4 @@
+import { ResourceList } from "@/components/app/resources";
 import Link from "next/link";
 import { ExternalLink, Pencil } from "lucide-react";
 import { Avatar, KIND_META, KindIcon, PageHeader, Panel, StatusPill, bucketMark } from "@/components/app/bits";
@@ -79,7 +80,7 @@ export function TaskOverview({ overview }: { overview: Overview }) {
         </div>
 
         <div className="min-w-0 space-y-6 lg:order-1">
-          {task.brief || task.deliverable || task.resourceUrl ? (
+          {task.brief || task.deliverable || task.resourceUrl || task.resources.length > 0 ? (
             <Panel title="Brief">
               <div className="space-y-5 px-5 py-4">
                 {task.brief ? <RichText text={task.brief} /> : null}
@@ -89,6 +90,7 @@ export function TaskOverview({ overview }: { overview: Overview }) {
                     <p className="mt-1 text-[0.95rem] text-ink/90">{task.deliverable}</p>
                   </div>
                 ) : null}
+                <ResourceList resources={task.resources} />
                 {task.resourceUrl ? (
                   <a
                     href={task.resourceUrl}

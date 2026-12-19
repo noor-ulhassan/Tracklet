@@ -1,0 +1,266 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Check, ExternalLink } from "lucide-react";
+import { KIND_META, Panel } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import type { Roadmap } from "@/data/roadmaps";
+import { useAction } from "@/lib/use-action";
+import { cn } from "@/lib/utils";
+import { assignFromRoadmap } from "@/server/actions/tasks";
+
+type Audience = "clan" | "selected";
+
+export function RoadmapPicker({
+  clanId,
+  roadmaps,
+  mentees,
+  assigned,
+}: {
+  clanId: string;
+  roadmaps: Roadmap[];
+  mentees: { id: string; name: string }[];
+  /** "roadmap/item" refs already assigned to the whole clan. */
+  assigned: string[];
+}) {
+  const router = useRouter();
+  const [pending, act] = useAction();
+  const [roadmapId, setRoadmapId] = useState(roadmaps[0].id);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [audience, setAudience] = useState<Audience>("clan");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [dueDate, setDueDate] = useState("");
+  const [points, setPoints] = useState("10");
+  const done = useMemo(() => new Set(assigned), [assigned]);
+
+  const roadmap = roadmaps.find((r) => r.id === roadmapId) ?? roadmaps[0];
+  const sections = useMemo(() => {
+    const map = new Map<string, Roadmap["items"]>();
+    for (const item of roadmap.items) map.set(item.section, [...(map.get(item.section) ?? []), item]);
+    return [...map.entries()];
+  }, [roadmap]);
+
+  const refOf = (itemId: string) => `${roadmap.id}/${itemId}`;
+  const countIn = (r: Roadmap) => r.items.filter((i) => chosen.has(`${r.id}/${i.id}`)).length;
+
+  function flip(set: Set<string>, key: string, on: boolean) {
+    const next = new Set(set);
+    if (on) next.add(key);
+    else next.delete(key);
+    return next;
+  }
+
+  function toggleSection(items: Roadmap["items"]) {
+    const open = items.filter((i) => !(audience === "clan" && done.has(refOf(i.id))));
+    const all = open.every((i) => chosen.has(refOf(i.id)));
+    setChosen((prev) => {
+      const next = new Set(prev);
+      for (const i of open) {
+        if (all) next.delete(refOf(i.id));
+        else next.add(refOf(i.id));
+      }
+      return next;
+    });
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    act(
+      () =>
+        assignFromRoadmap({
+          clanId,
+          refs: [...chosen],
+          dueDate: dueDate || undefined,
+          points: Number(points),
+          audience,
+          menteeIds: audience === "selected" ? [...picked] : [],
+        }),
+      { onSuccess: () => router.push("/tasks") },
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-6">
+      <p className="rounded-xl bg-pine-wash px-4 py-3 text-sm text-pine-deep">
+        Choose the pace for each mentee and give tasks that match where they are right now. When in doubt, pick the lower bound.
+      </p>
+
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Roadmaps">
+        {roadmaps.map((r) => {
+          const n = countIn(r);
+          return (
+            <button
+              key={r.id}
+              type="button"
+              role="tab"
+              aria-selected={r.id === roadmapId}
+              onClick={() => setRoadmapId(r.id)}
+              className={cn(
+                "inline-flex h-9 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors",
+                r.id === roadmapId ? "border-pine bg-pine text-primary-foreground" : "bg-card text-ink hover:bg-muted",
+              )}
+            >
+              {r.title}
+              {n > 0 ? (
+                <span
+                  className={cn(
+                    "grid min-w-5 place-items-center rounded-full px-1.5 text-xs tabular",
+                    r.id === roadmapId ? "bg-white/20" : "bg-pine-wash text-pine-deep",
+                  )}
+                >
+                  {n}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <p className="-mt-3 text-sm text-muted-foreground">{roadmap.summary}</p>
+
+      <div className="space-y-5">
+        {sections.map(([section, items]) => {
+          const open = items.filter((i) => !(audience === "clan" && done.has(refOf(i.id))));
+          const all = open.length > 0 && open.every((i) => chosen.has(refOf(i.id)));
+          return (
+            <Panel
+              key={section}
+              title={section}
+              action={
+                open.length > 1 ? (
+                  <button type="button" onClick={() => toggleSection(items)} className="text-sm font-medium text-pine hover:underline">
+                    {all ? "Clear section" : "Select all"}
+                  </button>
+                ) : undefined
+              }
+            >
+              <ul className="divide-y">
+                {items.map((item) => {
+                  const ref = refOf(item.id);
+                  const already = audience === "clan" && done.has(ref);
+                  const Icon = KIND_META[item.kind].icon;
+                  return (
+                    <li key={item.id}>
+                      <label
+                        className={cn(
+                          "flex items-start gap-3 px-5 py-3.5",
+                          already ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/50",
+                        )}
+                      >
+                        <Checkbox
+                          className="mt-0.5"
+                          disabled={already}
+                          checked={chosen.has(ref)}
+                          onCheckedChange={(v) => setChosen((prev) => flip(prev, ref, v === true))}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-medium text-ink">{item.title}</span>
+                            {already ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 text-xs font-medium text-mint-ink">
+                                <Check className="size-3" /> Assigned to the clan
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Icon className="size-3.5" /> {KIND_META[item.kind].label}
+                            </span>
+                            {item.pace ? <span>{item.pace}</span> : null}
+                            {item.links.length > 0 ? (
+                              <span className="inline-flex items-center gap-1">
+                                <ExternalLink className="size-3" /> {item.links.length} {item.links.length === 1 ? "link" : "links"}
+                              </span>
+                            ) : null}
+                          </span>
+                          {item.brief ? (
+                            <span className="mt-1.5 line-clamp-2 block text-sm whitespace-pre-line text-muted-foreground">{item.brief}</span>
+                          ) : null}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          );
+        })}
+      </div>
+
+      <Panel title="Who gets these tasks" bodyClassName="space-y-5 p-5 sm:p-6">
+        <RadioGroup value={audience} onValueChange={(v) => setAudience(v as Audience)} className="gap-3">
+          <div className="flex items-start gap-3">
+            <RadioGroupItem id="r-aud-clan" value="clan" className="mt-0.5" />
+            <Label htmlFor="r-aud-clan" className="block cursor-pointer font-medium">
+              Everyone in the clan
+              <span className="mt-0.5 block text-sm font-normal text-muted-foreground">
+                Includes mentees who join later.
+              </span>
+            </Label>
+          </div>
+          <div className="flex items-start gap-3">
+            <RadioGroupItem id="r-aud-selected" value="selected" className="mt-0.5" />
+            <Label htmlFor="r-aud-selected" className="block cursor-pointer font-medium">
+              Only some mentees
+              <span className="mt-0.5 block text-sm font-normal text-muted-foreground">
+                Use this to match tasks to where each person is.
+              </span>
+            </Label>
+          </div>
+        </RadioGroup>
+
+        {audience === "selected" ? (
+          mentees.length === 0 ? (
+            <p className="text-sm text-muted-foreground">There are no mentees in this clan yet.</p>
+          ) : (
+            <fieldset className="rounded-xl border">
+              <legend className="sr-only">Mentees</legend>
+              <ul className="max-h-64 divide-y overflow-y-auto">
+                {mentees.map((m) => (
+                  <li key={m.id}>
+                    <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/60">
+                      <Checkbox checked={picked.has(m.id)} onCheckedChange={(v) => setPicked((p) => flip(p, m.id, v === true))} />
+                      <span className="text-ink">{m.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t px-4 py-2 text-xs text-muted-foreground tabular">{picked.size} selected</p>
+            </fieldset>
+          )
+        ) : null}
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="r-due">Due date (optional)</Label>
+            <Input id="r-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Applies to every task you pick. Leave empty to set it later.</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="r-points">Points for each task</Label>
+            <Input id="r-points" type="number" min={0} max={1000} value={points} onChange={(e) => setPoints(e.target.value)} />
+          </div>
+        </div>
+      </Panel>
+
+      <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3 shadow-[0_8px_30px_-12px_rgba(14,60,50,0.25)]">
+        <p className="text-sm text-muted-foreground tabular">
+          {chosen.size === 0 ? "Nothing picked yet." : `${chosen.size} ${chosen.size === 1 ? "task" : "tasks"} picked`}
+        </p>
+        <div className="flex items-center gap-2">
+          <Link href="/tasks" className="inline-flex h-9 items-center rounded-lg px-3 text-sm text-muted-foreground hover:text-ink">
+            Cancel
+          </Link>
+          <Button type="submit" disabled={pending || chosen.size === 0 || (audience === "selected" && picked.size === 0)}>
+            {pending ? "Assigning…" : chosen.size === 0 ? "Assign tasks" : `Assign ${chosen.size} ${chosen.size === 1 ? "task" : "tasks"}`}
+          </Button>
+        </div>
+      </div>
+    </form>
+  );
+}

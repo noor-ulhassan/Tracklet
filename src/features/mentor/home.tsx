@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, Plus, Route } from "lucide-react";
 import { Avatar, EmptyState, Panel, Stat } from "@/components/app/bits";
 import { buttonVariants } from "@/components/ui/button";
 import { addDays, formatLongDay, formatMeetingTime, formatShortDate, timeAgo, today, weekOf } from "@/lib/dates";
@@ -73,6 +73,9 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         <div className="flex flex-wrap gap-2">
           <Link href="/tasks/new" className={buttonVariants({ size: "lg" })}>
             <Plus /> New task
+          </Link>
+          <Link href="/tasks/new?from=roadmap" className={buttonVariants({ size: "lg", variant: "outline" })}>
+            <Route /> From a roadmap
           </Link>
           <Link href="/attendance" className={buttonVariants({ size: "lg", variant: "outline" })}>
             <CalendarDays /> Take attendance
