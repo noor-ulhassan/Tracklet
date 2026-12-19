@@ -120,7 +120,10 @@ function StepForm({
   const [videoHours, setVideoHours] = useState(item?.videoHours != null ? String(item.videoHours) : "");
   const [brief, setBrief] = useState(item?.brief ?? "");
   const [deliverable, setDeliverable] = useState(item?.deliverable ?? "");
-  const [links, setLinks] = useState<Link[]>(item?.links.length ? item.links : [{ label: "", url: "" }]);
+  // Read item once, without optional chains: the React Compiler turns "item?.x" in cached code into "item.x", which crashes when adding a step.
+  const startLinks = item ? item.links : [];
+  const itemId = item ? item.id : undefined;
+  const [links, setLinks] = useState<Link[]>(startLinks.length > 0 ? startLinks : [{ label: "", url: "" }]);
   const listId = `sections-${roadmapId}`;
 
   function setLink(i: number, patch: Partial<Link>) {
@@ -147,7 +150,7 @@ function StepForm({
   }
 
   function keepForAssignment() {
-    const next = current(item!.id);
+    const next = current(itemId ?? "");
     if (next.title.length < 2) return toast.error("Give the step a title.");
     if (next.minDays && next.maxDays && next.minDays > next.maxDays) {
       [next.minDays, next.maxDays] = [next.maxDays, next.minDays];
@@ -164,12 +167,12 @@ function StepForm({
     // The drawer is portalled, but React still bubbles submit to any form it was opened from
     // (the roadmap picker). Stop here so saving a step never assigns tasks by accident.
     e.stopPropagation();
-    const values = current(item?.id ?? "");
+    const values = current(itemId ?? "");
     act(
       () =>
         saveRoadmapStep({
           roadmapId,
-          itemId: item?.id,
+          itemId,
           section: values.section,
           title: values.title,
           kind,
