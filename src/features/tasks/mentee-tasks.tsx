@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { formatDays } from "@/lib/estimate";
 import { RoadmapDetails } from "@/components/app/roadmap-details";
 import { findByRef } from "@/data/roadmaps";
 import { getRoadmaps } from "@/server/queries/roadmaps";
-import { CheckCircle2, ChevronDown, Hourglass, Inbox, MessageSquareText } from "lucide-react";
+import { CalendarClock, CheckCircle2, ChevronDown, Hourglass, Inbox, MessageSquareText } from "lucide-react";
 import { EmptyState, KIND_META, KindIcon, PageHeader, Panel, StatusPill } from "@/components/app/bits";
 import { dueLabel, today } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -104,6 +105,11 @@ export async function MenteeTasks({
                       <span className="block truncate font-medium text-ink">{w.title}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                         <span>{KIND_META[w.kind].label}</span>
+                        {w.bucket !== "done" && formatDays(w.estimateMinDays, w.estimateMaxDays) ? (
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarClock className="size-3.5" aria-hidden /> {formatDays(w.estimateMinDays, w.estimateMaxDays)}
+                          </span>
+                        ) : null}
                         <StatusPill status={w.status} className="sm:hidden" />
                         <span className="sm:hidden tabular">
                           {due ? <span className={cn(w.overdue && "font-medium text-late")}>{due}</span> : null}

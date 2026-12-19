@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ExternalLink, Pencil, Plus, Undo2 } from "lucide-react";
+import { CalendarClock, Check, ChevronDown, ExternalLink, Pencil, Plus, Undo2 } from "lucide-react";
+import { formatDays } from "@/lib/estimate";
 import { RoadmapDetails } from "@/components/app/roadmap-details";
 import { KIND_META, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { RoadmapStepEditor } from "./roadmap-step-editor";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { assignFromRoadmap } from "@/server/actions/tasks";
+import { navigate } from "@/components/app/nav-progress";
 
 type Audience = "clan" | "selected";
 
@@ -51,6 +53,7 @@ export function RoadmapPicker({
   const [audience, setAudience] = useState<Audience>(presetMenteeId ? "selected" : "clan");
   const [picked, setPicked] = useState<Set<string>>(new Set(presetMenteeId ? [presetMenteeId] : []));
   const [dueDate, setDueDate] = useState("");
+  const [schedule, setSchedule] = useState<"spaced" | "same" | "none">("spaced");
   const [points, setPoints] = useState("10");
   const done = useMemo(() => new Set(assigned), [assigned]);
 
@@ -113,6 +116,15 @@ export function RoadmapPicker({
     setChosen((prev) => new Set(prev).add(ref));
   }
 
+  /** The picked steps in roadmap order, with this assignment's changes applied. */
+  const pickedItems = roadmaps.flatMap((r) =>
+    r.items.filter((i) => chosen.has(`${r.id}/${i.id}`)).map((i) => overrides[`${r.id}/${i.id}`] ?? i),
+  );
+  const totalMin = pickedItems.reduce((sum, i) => sum + (i.minDays ?? i.maxDays ?? 0), 0);
+  const totalMax = pickedItems.reduce((sum, i) => sum + (i.maxDays ?? i.minDays ?? 0), 0);
+  const total = formatDays(totalMin || null, totalMax || null);
+  const unestimated = pickedItems.filter((i) => i.minDays == null && i.maxDays == null).length;
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     act(
@@ -125,15 +137,29 @@ export function RoadmapPicker({
               .filter((ref) => overrides[ref])
               .map((ref) => {
                 const o = overrides[ref];
-                return [ref, { title: o.title, kind: o.kind, pace: o.pace, brief: o.brief, deliverable: o.deliverable, links: o.links }];
+                return [
+                  ref,
+                  {
+                    title: o.title,
+                    kind: o.kind,
+                    pace: o.pace,
+                    minDays: o.minDays ?? null,
+                    maxDays: o.maxDays ?? null,
+                    videoHours: o.videoHours ?? null,
+                    brief: o.brief,
+                    deliverable: o.deliverable,
+                    links: o.links,
+                  },
+                ];
               }),
           ),
-          dueDate: dueDate || undefined,
+          dueDate: schedule === "same" ? dueDate || undefined : undefined,
+          schedule: schedule === "same" && !dueDate ? "none" : schedule,
           points: Number(points),
           audience,
           menteeIds: audience === "selected" ? [...picked] : [],
         }),
-      { onSuccess: () => (onDone ? onDone() : router.push("/tasks")) },
+      { onSuccess: () => (onDone ? onDone() : navigate(router, "/tasks")) },
     );
   }
 
@@ -243,7 +269,12 @@ export function RoadmapPicker({
                             <span className="inline-flex items-center gap-1.5">
                               <Icon className="size-3.5" /> {KIND_META[item.kind].label}
                             </span>
-                            {item.pace ? <span>{item.pace}</span> : null}
+                            {formatDays(item.minDays, item.maxDays) ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <CalendarClock className="size-3.5" /> {formatDays(item.minDays, item.maxDays)}
+                              </span>
+                            ) : null}
+                            {item.videoHours ? <span>{formatHours(item.videoHours)} of video</span> : null}
                             {item.links.length > 0 ? (
                               <span className="inline-flex items-center gap-1">
                                 <ExternalLink className="size-3" /> {item.links.length} {item.links.length === 1 ? "link" : "links"}
@@ -352,22 +383,54 @@ export function RoadmapPicker({
           )
         ) : null}
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="r-due">Due date (optional)</Label>
-            <Input id="r-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-            <p className="text-xs text-muted-foreground">Applies to every task you pick. Leave empty to set it later.</p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="r-points">Points for each task</Label>
-            <Input id="r-points" type="number" min={0} max={1000} value={points} onChange={(e) => setPoints(e.target.value)} />
-          </div>
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium">Due dates</legend>
+          <RadioGroup value={schedule} onValueChange={(v) => setSchedule(v as typeof schedule)} className="gap-3">
+            <div className="flex items-start gap-3">
+              <RadioGroupItem id="r-s-spaced" value="spaced" className="mt-0.5" />
+              <Label htmlFor="r-s-spaced" className="block cursor-pointer font-medium">
+                One after another, from the estimates
+                <span className="mt-0.5 block text-sm font-normal text-muted-foreground">
+                  Each task is due after the one before it, using the lower end of its estimate.
+                  {schedule === "spaced" && totalMin > 0 ? ` The last one is due ${formatDue(totalMin)}.` : ""}
+                </span>
+              </Label>
+            </div>
+            <div className="flex items-start gap-3">
+              <RadioGroupItem id="r-s-same" value="same" className="mt-0.5" />
+              <Label htmlFor="r-s-same" className="block cursor-pointer font-medium">
+                The same date for all
+              </Label>
+            </div>
+            {schedule === "same" ? (
+              <div className="ml-7 max-w-56">
+                <Input id="r-due" type="date" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </div>
+            ) : null}
+            <div className="flex items-start gap-3">
+              <RadioGroupItem id="r-s-none" value="none" className="mt-0.5" />
+              <Label htmlFor="r-s-none" className="block cursor-pointer font-medium">
+                No due date for now
+              </Label>
+            </div>
+          </RadioGroup>
+          {schedule === "spaced" && unestimated > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {unestimated === 1 ? "One task has" : `${unestimated} tasks have`} no estimate, so {unestimated === 1 ? "it gets" : "they get"} no due date. Use Edit to add one.
+            </p>
+          ) : null}
+        </fieldset>
+
+        <div className="max-w-56 space-y-2">
+          <Label htmlFor="r-points">Points for each task</Label>
+          <Input id="r-points" type="number" min={0} max={1000} value={points} onChange={(e) => setPoints(e.target.value)} />
         </div>
       </Panel>
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3 shadow-[0_8px_30px_-12px_rgba(14,60,50,0.25)]">
         <p className="text-sm text-muted-foreground tabular">
           {chosen.size === 0 ? "Nothing picked yet." : `${chosen.size} ${chosen.size === 1 ? "task" : "tasks"} picked`}
+          {chosen.size > 0 && total ? <span className="text-ink">, about {total} in all</span> : null}
         </p>
         <div className="flex items-center gap-2">
           {onDone ? null : (
@@ -382,4 +445,18 @@ export function RoadmapPicker({
       </div>
     </form>
   );
+}
+
+/** "12.4" -> "12.5 h", "0.4" -> "25 min". */
+function formatHours(h: number) {
+  if (h < 1) return `${Math.max(5, Math.round((h * 60) / 5) * 5)} min`;
+  const r = Math.round(h * 2) / 2;
+  return `${r % 1 === 0 ? r.toFixed(0) : r} h`;
+}
+
+/** The date that many days from today, as "Mon, 22 Dec". */
+function formatDue(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }

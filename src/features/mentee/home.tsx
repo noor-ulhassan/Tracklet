@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
+import { formatDays, taskEstimate } from "@/lib/estimate";
+import { getRoadmaps } from "@/server/queries/roadmaps";
+import { ArrowRight, CalendarDays, CheckCircle2, Flag, Hourglass, ListTodo, MapPin } from "lucide-react";
 import { EmptyState, KIND_META, KindIcon, Panel, StatusPill, bucketTone } from "@/components/app/bits";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -19,7 +21,6 @@ import { cn } from "@/lib/utils";
 import type { Viewer } from "@/server/session";
 import { getMenteeWork, summarize, type MenteeWorkItem } from "@/server/queries/mentee";
 import { getAnnouncements, getLatestFeedback, getLogCounts, getMeetingsBetween, getUpcomingMeetings } from "@/server/queries/shared";
-import { BUCKET_LABEL, type Bucket } from "@/server/queries/stats";
 
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const count = (n: number) => (n < WORDS.length ? WORDS[n] : String(n));
@@ -50,42 +51,99 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
   const weekStart = zonedToDate(`${week[0]}T00:00`);
   const weekEnd = zonedToDate(`${addDays(week[6], 1)}T00:00`);
 
-  const [work, weekMeetings, upcoming, posts] = await Promise.all([
+  const [work, weekMeetings, upcoming, posts, roadmaps] = await Promise.all([
     getMenteeWork(clan.id, user.id),
     getMeetingsBetween(clan.id, weekStart, weekEnd),
     getUpcomingMeetings(clan.id, 1),
     getAnnouncements(clan.id, 3),
+    getRoadmaps(),
   ]);
   const s = summarize(work);
   const [logCounts, feedback] = await Promise.all([
     getLogCounts(s.nextUp ? [s.nextUp.id] : []),
     s.nextUp?.bucket === "again" ? getLatestFeedback(s.nextUp.id) : Promise.resolve(null),
   ]);
-  const queue = work.filter((w) => w.bucket !== "done").slice(0, 8);
+  const queue = work.filter((w) => w.bucket !== "done" && w.id !== s.nextUp?.id).slice(0, 6);
   const nextMeeting = upcoming[0];
   const isNew = s.total > 0 && s.counts.todo === s.total && !work.some((w) => w.startedAt);
 
+  // Progress on each roadmap the mentee has work from, in roadmap order.
+  const journeys = roadmaps
+    .map((r) => {
+      const mine = work.filter((w) => w.roadmapItem?.startsWith(`${r.id}/`));
+      return { id: r.id, title: r.title, total: mine.length, done: mine.filter((w) => w.bucket === "done").length };
+    })
+    .filter((j) => j.total > 0);
+
+  const cards = [
+    { bucket: "todo" as const, label: "Ready to work on", icon: ListTodo, hint: "Open your tasks", tone: "" },
+    { bucket: "waiting" as const, label: "With your mentor", icon: Hourglass, hint: "Waiting for feedback", tone: "" },
+    { bucket: "again" as const, label: "Needs another look", icon: Flag, hint: "Act on the feedback", tone: s.counts.again ? "text-late" : "" },
+    { bucket: "done" as const, label: "Done", icon: CheckCircle2, hint: `${s.points} points earned`, tone: "" },
+  ];
+
   return (
-    <div className="space-y-8">
-      <section>
-        <p className="text-sm text-muted-foreground">
-          Hi {user.name.split(" ")[0]}, it&apos;s {formatLongDay(todayKey)}
-        </p>
-        <h1 className="mt-2 max-w-[24ch] text-[2.1rem] leading-[1.08] font-semibold tracking-[-0.03em] text-ink sm:text-[2.6rem]">
-          {headline(work, s, week)}
-        </h1>
+    <div className="space-y-6">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            Keep moving forward, {user.name.split(" ")[0]}. It&apos;s {formatLongDay(todayKey)}.
+          </p>
+          <h1 className="mt-2 max-w-[26ch] text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em] text-ink sm:text-[2.4rem]">
+            {headline(work, s, week)}
+          </h1>
+        </div>
       </section>
 
       {isNew ? <Welcome clanName={clan.name} /> : null}
 
-      <WeekStrip week={week} todayKey={todayKey} work={work} meetings={weekMeetings} />
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Your work at a glance">
+        {cards.map((c) => (
+          <Link
+            key={c.bucket}
+            href={`/tasks?show=${c.bucket}`}
+            className="group flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-px hover:border-pine/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-pine"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-sm leading-snug font-medium text-muted-foreground">{c.label}</span>
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", bucketTone(c.bucket))}>
+                <c.icon className="size-4" />
+              </span>
+            </div>
+            <p className={cn("mt-2 font-heading text-3xl font-semibold tracking-tight text-ink tabular", c.tone)}>{s.counts[c.bucket]}</p>
+            <span className="mt-2 flex items-center justify-between gap-2 border-t pt-2.5 text-xs font-medium text-muted-foreground transition-colors group-hover:text-pine">
+              {c.hint}
+              <ArrowRight className="size-4" />
+            </span>
+          </Link>
+        ))}
+      </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
-          {s.nextUp ? <NextUp item={s.nextUp} logged={logCounts.get(s.nextUp.id) ?? 0} todayKey={todayKey} feedback={feedback} /> : null}
+          {s.nextUp ? (
+            <NextUp item={s.nextUp} logged={logCounts.get(s.nextUp.id) ?? 0} todayKey={todayKey} feedback={feedback} />
+          ) : (
+            <Panel bodyClassName="p-6">
+              <CheckCircle2 className="size-8 text-pine" />
+              <h2 className="mt-3 font-heading text-xl font-semibold text-ink">
+                {s.total === 0 ? "Your first task is on its way" : "You're caught up"}
+              </h2>
+              <p className="mt-1.5 max-w-[52ch] text-sm text-muted-foreground">
+                {s.counts.waiting > 0
+                  ? "Your work is with your mentor. While you wait, look at what comes next on your roadmap."
+                  : "Look at what comes next on your roadmap, so you're ready when your mentor assigns it."}
+              </p>
+              <Link href="/roadmaps" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline">
+                Explore the roadmaps <ArrowRight className="size-4" />
+              </Link>
+            </Panel>
+          )}
+
+          <WeekStrip week={week} todayKey={todayKey} work={work} meetings={weekMeetings} />
 
           <Panel
-            title="Your queue"
+            title="Your work queue"
             action={
               <Link href="/tasks" className="text-sm font-medium text-pine hover:underline">
                 All tasks
@@ -93,23 +151,22 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
             }
           >
             {queue.length === 0 ? (
-              <EmptyState title="Your queue is empty">
-                New tasks from your mentors land here with their due dates.
+              <EmptyState title={s.nextUp ? "Nothing else lined up" : "Your queue is empty"}>
+                New tasks from your mentors land here with their due dates and estimates.
               </EmptyState>
             ) : (
               <ul className="divide-y">
                 {queue.map((w) => (
                   <li key={w.id}>
-                    <Link
-                      href={`/assignments/${w.id}`}
-                      className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/60"
-                    >
+                    <Link href={`/assignments/${w.id}`} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/60">
                       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
                         <KindIcon kind={w.kind} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-ink">{w.title}</span>
-                        <span className="block text-sm text-muted-foreground">{KIND_META[w.kind].label}</span>
+                        <span className="block text-sm text-muted-foreground">
+                          {[KIND_META[w.kind].label, formatDays(w.estimateMinDays, w.estimateMaxDays)].filter(Boolean).join(", ")}
+                        </span>
                       </span>
                       <StatusPill status={w.status} className="hidden sm:inline-flex" />
                       <span
@@ -129,7 +186,38 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         </div>
 
         <aside className="space-y-6">
-          <StatusRail counts={s.counts} points={s.points} />
+          <Panel
+            title="Your roadmap"
+            action={
+              <Link href="/roadmaps" className="text-sm font-medium text-pine hover:underline">
+                Open
+              </Link>
+            }
+          >
+            {journeys.length === 0 ? (
+              <p className="px-5 py-4 text-sm text-muted-foreground">
+                Tasks your mentor assigns from a roadmap show your progress here.
+              </p>
+            ) : (
+              <ul className="space-y-4 px-5 py-4">
+                {journeys.map((j) => (
+                  <li key={j.id}>
+                    <Link href={`/roadmaps?r=${j.id}`} className="group block">
+                      <span className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="font-medium text-ink group-hover:text-pine">{j.title}</span>
+                        <span className="text-xs text-muted-foreground tabular">
+                          {j.done} of {j.total} done
+                        </span>
+                      </span>
+                      <span className="mt-2 block h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${j.title} progress`} aria-valuenow={j.done} aria-valuemax={j.total}>
+                        <span className="block h-full rounded-full bg-pine" style={{ width: `${Math.round((j.done / j.total) * 100)}%` }} />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
 
           <Panel title="Next session">
             {nextMeeting ? (
@@ -171,13 +259,38 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
                     <p className="text-sm font-medium text-ink">{p.title}</p>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.body}</p>
                     <p className="mt-1.5 text-xs text-muted-foreground">
-                      {p.authorName ?? "A mentor"} · {timeAgo(p.createdAt)}
+                      {p.authorName ?? "A mentor"}, {timeAgo(p.createdAt)}
                     </p>
                   </li>
                 ))}
               </ul>
             </Panel>
           ) : null}
+
+          <Panel title="Your support, one click away" bodyClassName="space-y-2 p-4">
+            {[
+              s.nextUp
+                ? { href: `/assignments/${s.nextUp.id}#log`, title: "Log today's progress", hint: "Say what you did and where you got stuck." }
+                : null,
+              { href: "/roadmaps", title: "See your roadmap", hint: "What each step includes and how long it takes." },
+              { href: "/attendance", title: "Sessions", hint: "When you meet your mentor, and your attendance." },
+              { href: "/progress", title: "Your progress", hint: "Your streak, points and finished work." },
+            ]
+              .filter((q): q is { href: string; title: string; hint: string } => q !== null)
+              .map((q) => (
+                <Link
+                  key={q.href}
+                  href={q.href}
+                  className="group flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-pine-wash"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-ink">{q.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{q.hint}</span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-pine transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              ))}
+          </Panel>
         </aside>
       </div>
     </div>
@@ -292,7 +405,7 @@ function NextUp({
       <h2 className="mt-3 max-w-[30ch] text-[1.65rem] leading-tight font-semibold tracking-[-0.02em]">{item.title}</h2>
       <p className="mt-2 text-sm text-primary-foreground/75">
         {[
-          item.estimateHours ? `About ${item.estimateHours} h` : null,
+          taskEstimate(item),
           `${item.points} points`,
           logged ? `progress logged on ${logged} ${logged === 1 ? "day" : "days"}` : "no progress logged yet",
         ]
@@ -326,40 +439,6 @@ function NextUp({
         <path d="M0 110h60V70h60V30h80" fill="none" stroke="currentColor" strokeWidth="22" strokeLinejoin="round" />
       </svg>
     </section>
-  );
-}
-
-function StatusRail({ counts, points }: { counts: Record<Bucket, number>; points: number }) {
-  const order: Bucket[] = ["todo", "waiting", "again", "done"];
-  const hints: Record<Bucket, string> = {
-    todo: "Ready to work on",
-    waiting: "Waiting for feedback",
-    again: "Feedback to act on",
-    done: "Approved by a mentor",
-  };
-  return (
-    <Panel title="Where things stand">
-      <ul className="divide-y">
-        {order.map((b) => (
-          <li key={b}>
-            <Link href={`/tasks?show=${b}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-muted/60">
-              <span className={cn("grid size-9 place-items-center rounded-lg font-heading text-lg font-semibold tabular", bucketTone(b))}>
-                {counts[b]}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-ink">{BUCKET_LABEL[b]}</span>
-                <span className="block text-xs text-muted-foreground">{hints[b]}</span>
-              </span>
-              <ArrowUpRight className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <div className="flex items-center justify-between border-t px-5 py-3 text-sm">
-        <span className="text-muted-foreground">Points earned</span>
-        <span className="font-heading text-lg font-semibold text-ink tabular">{points}</span>
-      </div>
-    </Panel>
   );
 }
 

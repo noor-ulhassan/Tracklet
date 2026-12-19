@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/lib/use-action";
 import { createClan } from "@/server/actions/clans";
+import { navigate } from "@/components/app/nav-progress";
 
 export function CreateFirstClan() {
   const router = useRouter();
@@ -24,7 +25,7 @@ export function CreateFirstClan() {
           track: String(form.get("track")),
           description: String(form.get("description")),
         }),
-      { onSuccess: () => router.push("/people") },
+      { onSuccess: () => navigate(router, "/people") },
     );
   }
 

@@ -27,6 +27,7 @@ import type { TaskKind } from "@/db/schema";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { createTask, deleteTask, updateTask } from "@/server/actions/tasks";
+import { navigate } from "@/components/app/nav-progress";
 
 type Audience = "clan" | "selected";
 
@@ -36,6 +37,8 @@ export type TaskFormValues = {
   kind: TaskKind;
   dueDate: string | null;
   estimateHours: number | null;
+  estimateMinDays: number | null;
+  estimateMaxDays: number | null;
   points: number;
   resourceUrl: string | null;
   brief: string | null;
@@ -65,7 +68,9 @@ export function TaskForm({
   const [title, setTitle] = useState(task?.title ?? "");
   const [kind, setKind] = useState<TaskKind>(task?.kind ?? "assignment");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
-  const [estimate, setEstimate] = useState(task?.estimateHours != null ? String(task.estimateHours) : "");
+  const [minDays, setMinDays] = useState(task?.estimateMinDays != null ? String(task.estimateMinDays) : "");
+  const [maxDays, setMaxDays] = useState(task?.estimateMaxDays != null ? String(task.estimateMaxDays) : "");
+  const lowDays = Math.round(Number(minDays || maxDays));
   const [points, setPoints] = useState(String(task?.points ?? 10));
   const [resourceUrl, setResourceUrl] = useState(task?.resourceUrl ?? "");
   const [brief, setBrief] = useState(task?.brief ?? "");
@@ -88,7 +93,9 @@ export function TaskForm({
       title,
       kind,
       dueDate: dueDate || undefined,
-      estimateHours: estimate.trim() === "" ? null : Number(estimate),
+      estimateHours: task?.estimateHours ?? null,
+      estimateMinDays: minDays.trim() ? Math.max(1, Math.round(Number(minDays))) : null,
+      estimateMaxDays: maxDays.trim() ? Math.max(1, Math.round(Number(maxDays))) : null,
       points: Number(points),
       resourceUrl,
       brief,
@@ -97,15 +104,15 @@ export function TaskForm({
       menteeIds: audience === "selected" ? [...picked] : [],
     };
     if (task) {
-      act(() => updateTask({ ...input, taskId: task.id }), { onSuccess: () => router.push(`/tasks/${task.id}`) });
+      act(() => updateTask({ ...input, taskId: task.id }), { onSuccess: () => navigate(router, `/tasks/${task.id}`) });
     } else {
-      act(() => createTask({ ...input, clanId }), { onSuccess: (data) => (onDone ? onDone() : router.push(`/tasks/${data.id}`)) });
+      act(() => createTask({ ...input, clanId }), { onSuccess: (data) => (onDone ? onDone() : navigate(router, `/tasks/${data.id}`)) });
     }
   }
 
   function remove() {
     if (!task) return;
-    act(() => deleteTask(task.id), { onSuccess: () => router.push("/tasks") });
+    act(() => deleteTask(task.id), { onSuccess: () => navigate(router, "/tasks") });
   }
 
   return (
@@ -133,22 +140,45 @@ export function TaskForm({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="due">Due date</Label>
-            <Input id="due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <Label htmlFor="est-min">Estimated time in days</Label>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Input
+                id="est-min"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                value={minDays}
+                onChange={(e) => setMinDays(e.target.value)}
+                placeholder="From"
+                aria-label="Shortest, in days"
+              />
+              <span>to</span>
+              <Input
+                id="est-max"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                value={maxDays}
+                onChange={(e) => setMaxDays(e.target.value)}
+                placeholder="To"
+                aria-label="Longest, in days"
+              />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="estimate">Estimate in hours</Label>
-            <Input
-              id="estimate"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={500}
-              step="0.5"
-              value={estimate}
-              onChange={(e) => setEstimate(e.target.value)}
-              placeholder="Optional"
-            />
+            <Label htmlFor="due">Due date</Label>
+            <Input id="due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            {lowDays >= 1 ? (
+              <button
+                type="button"
+                onClick={() => setDueDate(daysFromToday(lowDays))}
+                className="text-xs font-medium text-pine hover:underline"
+              >
+                Set it {lowDays} {lowDays === 1 ? "day" : "days"} from today
+              </button>
+            ) : null}
           </div>
           <div className="space-y-2">
             <Label htmlFor="points">Points</Label>
@@ -274,4 +304,11 @@ export function TaskForm({
       </div>
     </form>
   );
+}
+
+/** Today plus that many days, as YYYY-MM-DD in local time. */
+function daysFromToday(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

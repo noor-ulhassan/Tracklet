@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { roadmap, roadmapItem } from "@/db/schema";
 import { newId } from "@/lib/id";
 import { run, UserError, zId } from "@/server/action-utils";
-import { roadmapStepFields } from "@/server/roadmap-schema";
+import { dayRange, roadmapStepFields } from "@/server/roadmap-schema";
 import { ROADMAPS_TAG } from "@/server/queries/roadmaps";
 import { assertSignedIn, ForbiddenError, getClanAccess } from "@/server/session";
 
@@ -51,6 +51,8 @@ export async function saveRoadmapStep(input: RoadmapStepInput) {
         title: data.title,
         kind: data.kind,
         pace: data.pace,
+        ...dayRange(data.minDays, data.maxDays),
+        videoHours: data.videoHours ?? null,
         brief: data.brief,
         deliverable: data.deliverable,
         links: data.links,

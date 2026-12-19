@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { navigate } from "@/components/app/nav-progress";
 
 function Field({ id, label, hint, children }: { id: string; label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -87,7 +88,7 @@ export function LoginForm({ next, google }: { next: string; google: boolean }) {
         setError(error.status === 401 ? "That email and password don't match." : (error.message ?? "Couldn't sign in."));
         return;
       }
-      router.push(next);
+      navigate(router, next);
       router.refresh();
     });
   }
@@ -146,7 +147,7 @@ export function SignupForm({
         );
         return;
       }
-      router.push(next);
+      navigate(router, next);
       router.refresh();
     });
   }
@@ -234,7 +235,7 @@ export function ResetForm({ token }: { token: string }) {
         );
         return;
       }
-      router.push("/login?reset=1");
+      navigate(router, "/login?reset=1");
     });
   }
 

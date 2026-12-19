@@ -1,4 +1,5 @@
 import { ResourceList } from "@/components/app/resources";
+import { taskEstimate } from "@/lib/estimate";
 import Link from "next/link";
 import { ExternalLink, Pencil } from "lucide-react";
 import { Avatar, KIND_META, KindIcon, PageHeader, Panel, StatusPill, bucketMark } from "@/components/app/bits";
@@ -21,7 +22,7 @@ export function TaskOverview({ overview }: { overview: Overview }) {
   const meta = [
     KIND_META[task.kind].label,
     task.dueDate ? (task.dueDate < todayKey ? `Was due ${formatShortDate(task.dueDate)}` : `${dueLabel(task.dueDate, todayKey)} (${formatShortDate(task.dueDate)})`) : "No due date",
-    task.estimateHours ? `About ${task.estimateHours} h` : null,
+    taskEstimate(task),
     `${task.points} points`,
     task.audience === "clan" ? "Whole clan" : `${total} ${total === 1 ? "mentee" : "mentees"}`,
   ].filter(Boolean);

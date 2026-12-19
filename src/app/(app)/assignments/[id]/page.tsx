@@ -1,4 +1,5 @@
 import { ResourceList } from "@/components/app/resources";
+import { formatVideo, taskEstimate } from "@/lib/estimate";
 import { getRoadmaps } from "@/server/queries/roadmaps";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -79,7 +80,8 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
           </span>
           {due ? <span className={cn(overdue && "font-medium text-late")}>{due}</span> : null}
           <span>{t.points} points</span>
-          {t.estimateHours ? <span>About {t.estimateHours} h</span> : null}
+          {taskEstimate(t) ? <span>{taskEstimate(t)}</span> : null}
+          {t.videoHours ? <span>{formatVideo(t.videoHours)}</span> : null}
         </div>
         <h1 className="max-w-[32ch] text-[2rem] leading-tight font-semibold tracking-[-0.02em] text-ink">{t.title}</h1>
         <div className="flex flex-wrap items-center gap-3">

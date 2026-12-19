@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { NavProgress } from "@/components/app/nav-progress";
 import { APP_NAME, ORG_NAME } from "@/lib/brand";
 
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <NavProgress />
       <div className="flex min-h-dvh flex-col px-6 py-8 sm:px-10 lg:min-h-0">
         <Link href="/" className="flex w-fit items-center gap-2.5 rounded-lg">
           <span className="grid size-10 place-items-center rounded-xl bg-pine text-primary-foreground">

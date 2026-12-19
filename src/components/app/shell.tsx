@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -21,7 +21,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/app/bits";
 import { Jump } from "@/components/app/jump";
@@ -42,6 +42,7 @@ import { timeAgo } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { switchClan } from "@/server/actions/clans";
 import { markNotificationsRead } from "@/server/actions/community";
+import { navigate } from "@/components/app/nav-progress";
 
 export type NavKey =
   | "home"
@@ -148,7 +149,10 @@ function Brand({ appName, orgName, compact }: { appName: string; orgName: string
 
 function SidebarBody(props: ShellProps & { onNavigate?: () => void; onSearch: () => void }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/home" ? pathname === "/home" : pathname.startsWith(href));
+  const isActive = (href: string) =>
+    href === "/home"
+      ? pathname === "/home"
+      : pathname.startsWith(href) || (href === "/tasks" && pathname.startsWith("/assignments"));
 
   return (
     <div className="flex h-full flex-col">
@@ -203,7 +207,7 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
         active && "bg-pine font-medium text-white shadow-sm hover:bg-pine hover:text-white",
       )}
     >
-      <Icon className="size-[18px] shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+      <NavIcon icon={Icon} active={active} />
       <span className="flex-1 truncate">{item.label}</span>
       {item.count ? (
         <span
@@ -216,6 +220,16 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
         </span>
       ) : null}
     </Link>
+  );
+}
+
+/** Swaps the icon for a spinner while that link's page loads, so the click is acknowledged at once. */
+function NavIcon({ icon: Icon, active }: { icon: (typeof ICONS)[NavKey]; active: boolean }) {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <Loader2 className="size-[18px] shrink-0 animate-spin text-pine" aria-hidden />
+  ) : (
+    <Icon className="size-[18px] shrink-0" strokeWidth={active ? 2.2 : 1.8} />
   );
 }
 
@@ -241,7 +255,7 @@ function ClanSwitcher({ clans, activeClanId, clanLine, isAdmin }: ShellProps) {
     if (id === activeClanId) return;
     const result = await switchClan(id);
     if (!result.ok) return toast.error(result.error);
-    router.push("/home");
+    navigate(router, "/home");
     router.refresh();
   }
 
@@ -286,7 +300,7 @@ function UserMenu({ user }: { user: ShellProps["user"] }) {
   const router = useRouter();
   async function signOut() {
     await authClient.signOut();
-    router.push("/login");
+    navigate(router, "/login");
     router.refresh();
   }
   return (

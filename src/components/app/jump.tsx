@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { navigate } from "@/components/app/nav-progress";
 
 type Item = { label: string; hint?: string; href: string; group: string };
 
@@ -49,7 +50,7 @@ export function Jump({ pages, open, onOpenChange }: { pages: { label: string; hr
   function go(item: Item | undefined) {
     if (!item) return;
     onOpenChange(false);
-    router.push(item.href);
+    navigate(router, item.href);
   }
 
   function onKeyDown(e: React.KeyboardEvent) {

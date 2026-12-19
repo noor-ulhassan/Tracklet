@@ -24,6 +24,9 @@ async function getMenteeWorkUncached(clanId: string, userId: string) {
       dueDate: task.dueDate,
       points: task.points,
       estimateHours: task.estimateHours,
+      estimateMinDays: task.estimateMinDays,
+      estimateMaxDays: task.estimateMaxDays,
+      videoHours: task.videoHours,
     })
     .from(assignment)
     .innerJoin(task, eq(task.id, assignment.taskId))

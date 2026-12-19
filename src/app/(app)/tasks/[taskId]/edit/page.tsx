@@ -28,6 +28,8 @@ export default async function Page({ params }: PageProps<"/tasks/[taskId]/edit">
           kind: task.kind,
           dueDate: task.dueDate,
           estimateHours: task.estimateHours,
+          estimateMinDays: task.estimateMinDays,
+          estimateMaxDays: task.estimateMaxDays,
           points: task.points,
           resourceUrl: task.resourceUrl,
           brief: task.brief,

@@ -28,6 +28,12 @@ import { deleteRoadmapStep, saveRoadmapStep } from "@/server/actions/roadmaps";
 
 type Link = { label: string; url: string };
 
+/** "" or a bad value means no estimate; anything else is a whole number of days from 1 to 365. */
+function wholeDays(v: string): number | undefined {
+  const n = Math.round(Number(v));
+  return v.trim() && Number.isFinite(n) && n >= 1 ? Math.min(n, 365) : undefined;
+}
+
 /** Kept here so the browser bundle never pulls in the database schema. */
 const KINDS = Object.keys(KIND_META) as TaskKind[];
 
@@ -109,6 +115,9 @@ function StepForm({
   const [sectionName, setSectionName] = useState(item?.section ?? section ?? sections[0] ?? "");
   const [kind, setKind] = useState<TaskKind>(item?.kind ?? "course");
   const [pace, setPace] = useState(item?.pace ?? "");
+  const [minDays, setMinDays] = useState(item?.minDays != null ? String(item.minDays) : "");
+  const [maxDays, setMaxDays] = useState(item?.maxDays != null ? String(item.maxDays) : "");
+  const [videoHours, setVideoHours] = useState(item?.videoHours != null ? String(item.videoHours) : "");
   const [brief, setBrief] = useState(item?.brief ?? "");
   const [deliverable, setDeliverable] = useState(item?.deliverable ?? "");
   const [links, setLinks] = useState<Link[]>(item?.links.length ? item.links : [{ label: "", url: "" }]);
@@ -128,6 +137,9 @@ function StepForm({
       title: title.trim(),
       kind,
       pace: pace.trim() || undefined,
+      minDays: wholeDays(minDays),
+      maxDays: wholeDays(maxDays),
+      videoHours: videoHours.trim() && Number(videoHours) > 0 ? Math.round(Number(videoHours) * 10) / 10 : undefined,
       brief: brief.trim() || undefined,
       deliverable: deliverable.trim() || undefined,
       links: links.filter((l) => l.label.trim() || l.url.trim()).map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
@@ -137,6 +149,9 @@ function StepForm({
   function keepForAssignment() {
     const next = current(item!.id);
     if (next.title.length < 2) return toast.error("Give the step a title.");
+    if (next.minDays && next.maxDays && next.minDays > next.maxDays) {
+      [next.minDays, next.maxDays] = [next.maxDays, next.minDays];
+    }
     if (next.links.some((l) => !l.label)) return toast.error("Give every link a name.");
     if (next.links.some((l) => !/^https?:\/\/\S+\.\S+/i.test(l.url))) return toast.error("Links need to start with http:// or https://");
     onUseHere!(next);
@@ -159,6 +174,9 @@ function StepForm({
           title: values.title,
           kind,
           pace: values.pace,
+          minDays: values.minDays ?? null,
+          maxDays: values.maxDays ?? null,
+          videoHours: values.videoHours ?? null,
           brief: values.brief,
           deliverable: values.deliverable,
           links: values.links,
@@ -218,9 +236,53 @@ function StepForm({
           </div>
         </div>
 
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Estimated time</legend>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <Input
+              id="step-min-days"
+              aria-label="Shortest, in days"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={365}
+              value={minDays}
+              onChange={(e) => setMinDays(e.target.value)}
+              className="w-20"
+            />
+            <span>to</span>
+            <Input
+              id="step-max-days"
+              aria-label="Longest, in days"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={365}
+              value={maxDays}
+              onChange={(e) => setMaxDays(e.target.value)}
+              className="w-20"
+            />
+            <span>days</span>
+            <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
+            <Input
+              id="step-video"
+              aria-label="Video length, in hours"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step={0.1}
+              value={videoHours}
+              onChange={(e) => setVideoHours(e.target.value)}
+              className="w-20"
+            />
+            <span>hours of video</span>
+          </div>
+          <p className="text-xs text-muted-foreground">Mentors push for the lower end. Spaced due dates use it too.</p>
+        </fieldset>
+
         <div className="space-y-2">
-          <Label htmlFor="step-pace">Suggested pace (optional)</Label>
-          <Input id="step-pace" value={pace} onChange={(e) => setPace(e.target.value)} maxLength={80} placeholder="e.g. 7 to 15 days" />
+          <Label htmlFor="step-pace">Timing note (optional)</Label>
+          <Input id="step-pace" value={pace} onChange={(e) => setPace(e.target.value)} maxLength={120} placeholder="e.g. Semester 1 to 2" />
         </div>
 
         <div className="space-y-2">

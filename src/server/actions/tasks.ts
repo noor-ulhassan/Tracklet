@@ -7,7 +7,8 @@ import { activity, assignment, membership, progressLog, task, TASK_KINDS } from 
 import { run, UserError, zId, zOptionalText, zOptionalUrl } from "@/server/action-utils";
 import { findByRef } from "@/data/roadmaps";
 import { getRoadmaps } from "@/server/queries/roadmaps";
-import { roadmapStepFields } from "@/server/roadmap-schema";
+import { dayRange, roadmapStepFields } from "@/server/roadmap-schema";
+import { addDays, today } from "@/lib/dates";
 import { notify } from "@/server/notify";
 import { assertClanRole } from "@/server/session";
 
@@ -23,12 +24,20 @@ const taskInput = z.object({
     .transform((v) => (v ? v : null))
     .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Pick a valid due date."),
   estimateHours: z.number().min(0).max(500).nullable().optional(),
+  estimateMinDays: z.number().int().min(1).max(365).nullable().optional(),
+  estimateMaxDays: z.number().int().min(1).max(365).nullable().optional(),
   points: z.number().int().min(0, "Points can't be negative.").max(1000),
   audience: z.enum(["clan", "selected"]),
   menteeIds: z.array(zId).default([]),
 });
 
 export type TaskInput = z.input<typeof taskInput>;
+
+/** Normalises the estimate fields: hours or null, and an ordered day range. */
+function withDays<T extends { estimateHours?: number | null; estimateMinDays?: number | null; estimateMaxDays?: number | null }>(data: T) {
+  const { minDays, maxDays } = dayRange(data.estimateMinDays, data.estimateMaxDays);
+  return { ...data, estimateHours: data.estimateHours ?? null, estimateMinDays: minDays, estimateMaxDays: maxDays };
+}
 
 async function clanMenteeIds(clanId: string) {
   const rows = await db
@@ -67,7 +76,7 @@ export async function createTask(input: TaskInput & { clanId: string }) {
 
     const [created] = await db
       .insert(task)
-      .values({ ...data, estimateHours: data.estimateHours ?? null, clanId, createdById: user.id })
+      .values({ ...withDays(data), clanId, createdById: user.id })
       .returning({ id: task.id });
     await assignAndNotify(created.id, data.title, targets);
     return { id: created.id, assigned: targets.length };
@@ -84,7 +93,7 @@ export async function updateTask(input: TaskInput & { taskId: string }) {
 
     await db
       .update(task)
-      .set({ ...data, estimateHours: data.estimateHours ?? null })
+      .set(withDays(data))
       .where(eq(task.id, existing.id));
 
     // New people get the task. People taken off it lose it only if they never started.
@@ -141,6 +150,11 @@ const roadmapInput = z.object({
     .transform((v) => (v ? v : null))
     .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Pick a valid due date."),
   points: z.number().int().min(0).max(1000).default(10),
+  /**
+   * "spaced": each task is due after the one before, using the lower end of its estimate.
+   * "same": every task gets dueDate. "none": no due dates.
+   */
+  schedule: z.enum(["spaced", "same", "none"]).default("same"),
   audience: z.enum(["clan", "selected"]),
   menteeIds: z.array(zId).default([]),
 });
@@ -154,8 +168,13 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
     const data = roadmapInput.parse(input);
     const { user } = await assertClanRole(data.clanId, ["mentor"]);
     const roadmaps = await getRoadmaps();
-    const picked = [...new Set(data.refs)].map((ref) => findByRef(roadmaps, ref));
-    if (picked.some((p) => !p)) throw new UserError("One of those roadmap items no longer exists. Reload the page and try again.");
+    const found = [...new Set(data.refs)].map((ref) => findByRef(roadmaps, ref));
+    if (found.some((p) => !p)) throw new UserError("One of those roadmap items no longer exists. Reload the page and try again.");
+    // Assign in roadmap order, so spaced due dates follow the order of the roadmap.
+    const order = (p: (typeof found)[number]) =>
+      roadmaps.findIndex((r) => r.id === p!.roadmap.id) * 1000 + p!.roadmap.items.findIndex((i) => i.id === p!.item.id);
+    const picked = found.sort((a, b) => order(a) - order(b));
+    let cursor = today();
     const targets = await targetMentees(data.clanId, data.audience, data.menteeIds);
 
     // Skip items this audience already has from the roadmap, so a double click never makes duplicates.
@@ -195,7 +214,13 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
           continue;
         }
       }
-      const brief = [item.pace ? `Suggested pace: ${item.pace}.` : null, item.brief].filter(Boolean).join("\n\n") || null;
+      const brief = [item.pace ? `Pace: ${item.pace.replace(/\.$/, "")}.` : null, item.brief].filter(Boolean).join("\n\n") || null;
+      const days = dayRange(item.minDays, item.maxDays);
+      let dueDate = data.schedule === "same" ? data.dueDate : null;
+      if (data.schedule === "spaced" && days.minDays) {
+        cursor = addDays(cursor, days.minDays);
+        dueDate = cursor;
+      }
       const [row] = await db
         .insert(task)
         .values({
@@ -206,7 +231,10 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
           deliverable: item.deliverable ?? null,
           resources: item.links,
           roadmapItem: ref,
-          dueDate: data.dueDate,
+          dueDate,
+          estimateMinDays: days.minDays,
+          estimateMaxDays: days.maxDays,
+          videoHours: item.videoHours ?? null,
           points: data.points,
           audience: data.audience,
           createdById: user.id,

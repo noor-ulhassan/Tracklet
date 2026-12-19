@@ -175,6 +175,11 @@ export const task = pgTable(
     roadmapItem: text("roadmap_item"),
     dueDate: date("due_date", { mode: "string" }),
     estimateHours: real("estimate_hours"),
+    // Expected time in days, as a range. Roadmap tasks copy it from the step.
+    estimateMinDays: integer("estimate_min_days"),
+    estimateMaxDays: integer("estimate_max_days"),
+    // Total length of the videos linked to the task, measured from the resources.
+    videoHours: real("video_hours"),
     points: integer("points").notNull().default(10),
     // "clan": every mentee, including ones who join later. "selected": only the picked mentees.
     audience: text("audience", { enum: ["clan", "selected"] }).notNull().default("clan"),
@@ -251,6 +256,9 @@ export const roadmapItem = pgTable(
     title: text("title").notNull(),
     kind: text("kind", { enum: TASK_KINDS }).notNull().default("assignment"),
     pace: text("pace"),
+    minDays: integer("min_days"),
+    maxDays: integer("max_days"),
+    videoHours: real("video_hours"),
     brief: text("brief"),
     deliverable: text("deliverable"),
     links: jsonb("links").$type<{ label: string; url: string }[]>().notNull().default([]),
@@ -260,6 +268,13 @@ export const roadmapItem = pgTable(
   },
   (t) => [primaryKey({ columns: [t.roadmapId, t.id] })],
 );
+
+/** Small key-value settings the app keeps for itself, such as which roadmap content version is loaded. */
+export const appSetting = pgTable("app_setting", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: updatedAt(),
+});
 
 export const progressLog = pgTable(
   "progress_log",

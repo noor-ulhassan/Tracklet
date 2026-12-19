@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatDays } from "@/lib/estimate";
 import { ChevronDown, Pencil, Plus, Route } from "lucide-react";
 import { and, count, eq, isNotNull } from "drizzle-orm";
 import { KIND_META, PageHeader, StatusPill } from "@/components/app/bits";
@@ -168,7 +169,7 @@ export async function RoadmapBrowser({
                           <span className="block font-medium text-ink">{item.title}</span>
                           <span className="mt-0.5 block text-xs text-muted-foreground">
                             {KIND_META[item.kind].label}
-                            {item.pace ? `, ${item.pace}` : ""}
+                            {formatDays(item.minDays, item.maxDays) ? `, ${formatDays(item.minDays, item.maxDays)}` : ""}
                             {item.links.length ? `, ${item.links.length} ${item.links.length === 1 ? "link" : "links"}` : ""}
                           </span>
                         </span>
