@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -46,7 +47,7 @@ export async function getUpcomingMeetings(clanId: string, limit = 5) {
     .limit(limit);
 }
 
-export async function getNotifications(userId: string, limit = 30) {
+async function getNotificationsUncached(userId: string, limit = 30) {
   return db
     .select()
     .from(notification)
@@ -146,3 +147,6 @@ export async function getLatestFeedback(assignmentId: string) {
     .limit(1);
   return row ?? null;
 }
+
+/** Deduped per request, so the layout and the page share one query. */
+export const getNotifications = cache(getNotificationsUncached);

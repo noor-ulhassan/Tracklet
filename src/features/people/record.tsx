@@ -150,7 +150,7 @@ export async function MenteeRecord({
 
       {isMentee ? (
         <>
-          <nav aria-label="Mentee profile sections" className="flex gap-1 overflow-x-auto rounded-2xl border bg-card p-1.5">
+          <nav aria-label="Mentee profile sections" className="flex gap-1 overflow-x-auto rounded-2xl border bg-card p-1.5 [scrollbar-width:none]">
             {SECTIONS.map((x) => (
               <Link
                 key={x.id}

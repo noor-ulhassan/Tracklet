@@ -268,7 +268,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
             {[
               { href: "/reviews", title: "Review submissions", hint: "Read the work, leave feedback, move to the next one." },
               { href: "/attendance", title: "Take attendance", hint: "Schedule a session or mark who came." },
-              { href: "/tasks/new?from=roadmap", title: "Pick from a roadmap", hint: "Assign the next step to the clan." },
+              { href: "/roadmaps", title: "Browse the roadmaps", hint: "See what each step includes, then assign it." },
               { href: "/announcements", title: "Post an announcement", hint: "Everyone in the clan sees it on their home." },
             ].map((q) => (
               <Link

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
@@ -20,7 +21,7 @@ import { attendanceRate, bucketOf, isOverdue, type Bucket } from "@/server/queri
 
 /* ------------------------------------------------------------ people -- */
 
-export async function getClanMembers(clanId: string) {
+async function getClanMembersUncached(clanId: string) {
   return db
     .select({
       membershipId: membership.id,
@@ -41,7 +42,7 @@ export async function getClanMembers(clanId: string) {
 export type ClanMember = Awaited<ReturnType<typeof getClanMembers>>[number];
 
 /** Mentees with the numbers a mentor scans for: open, overdue, waiting, points, attendance. */
-export async function getMenteeRoster(clanId: string) {
+async function getMenteeRosterUncached(clanId: string) {
   const members = (await getClanMembers(clanId)).filter((m) => m.role === "mentee");
   if (members.length === 0) return [];
   const ids = members.map((m) => m.id);
@@ -202,7 +203,7 @@ export async function getTaskOverview(taskId: string) {
 }
 
 /** Submitted work waiting on a mentor, oldest first so nobody waits forever. */
-export async function getReviewQueue(clanId: string) {
+async function getReviewQueueUncached(clanId: string) {
   return db
     .select({
       id: assignment.id,
@@ -393,3 +394,12 @@ export async function getRecentActivity(clanId: string, limit = 12) {
     .orderBy(desc(activity.createdAt))
     .limit(limit);
 }
+
+/** Deduped per request, so the layout and the page share one query. */
+export const getClanMembers = cache(getClanMembersUncached);
+
+/** Deduped per request, so the layout and the page share one query. */
+export const getMenteeRoster = cache(getMenteeRosterUncached);
+
+/** Deduped per request, so the layout and the page share one query. */
+export const getReviewQueue = cache(getReviewQueueUncached);

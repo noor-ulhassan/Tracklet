@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { CheckCircle2, Inbox, MessageSquareText, Hourglass } from "lucide-react";
+import { RoadmapDetails } from "@/components/app/roadmap-details";
+import { findByRef } from "@/data/roadmaps";
+import { CheckCircle2, ChevronDown, Hourglass, Inbox, MessageSquareText } from "lucide-react";
 import { EmptyState, KIND_META, KindIcon, PageHeader, Panel, StatusPill } from "@/components/app/bits";
 import { dueLabel, today } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -84,11 +86,15 @@ export async function MenteeTasks({
           <ul className="divide-y">
             {rows.map((w) => {
               const due = w.bucket === "done" ? null : dueLabel(w.dueDate, todayKey);
+              const rm = findByRef(w.roadmapItem);
               return (
                 <li key={w.id}>
                   <Link
                     href={`/assignments/${w.id}`}
-                    className="flex items-center gap-4 px-5 py-3.5 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
+                    className={cn(
+                      "flex items-center gap-4 px-5 pt-3.5 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60",
+                      rm ? "pb-2" : "pb-3.5",
+                    )}
                   >
                     <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
                       <KindIcon kind={w.kind} />
@@ -116,6 +122,18 @@ export async function MenteeTasks({
                       {w.bucket === "done" ? (w.pointsAwarded ?? 0) : w.points} pts
                     </span>
                   </Link>
+                  {rm ? (
+                    <details className="group/d px-5 pb-3 sm:pl-[4.25rem]">
+                      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-xs font-medium text-pine hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                        <ChevronDown className="size-3.5 transition-transform group-open/d:rotate-180" aria-hidden />
+                        What&apos;s included
+                        <span className="font-normal text-muted-foreground">, {rm.roadmap.title} roadmap</span>
+                      </summary>
+                      <div className="mt-2 rounded-xl border bg-paper/60 p-4">
+                        <RoadmapDetails item={rm.item} />
+                      </div>
+                    </details>
+                  ) : null}
                 </li>
               );
             })}

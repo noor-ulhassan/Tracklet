@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, ExternalLink } from "lucide-react";
+import { RoadmapDetails } from "@/components/app/roadmap-details";
 import { KIND_META, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,6 +42,7 @@ export function RoadmapPicker({
   const [pending, act] = useAction();
   const [roadmapId, setRoadmapId] = useState(roadmaps[0].id);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [audience, setAudience] = useState<Audience>(presetMenteeId ? "selected" : "clan");
   const [picked, setPicked] = useState<Set<string>>(new Set(presetMenteeId ? [presetMenteeId] : []));
   const [dueDate, setDueDate] = useState("");
@@ -161,9 +163,10 @@ export function RoadmapPicker({
                   const Icon = KIND_META[item.kind].icon;
                   return (
                     <li key={item.id}>
+                      <div className="flex items-start">
                       <label
                         className={cn(
-                          "flex items-start gap-3 px-5 py-3.5",
+                          "flex min-w-0 flex-1 items-start gap-3 py-3.5 pl-5",
                           already ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/50",
                         )}
                       >
@@ -193,11 +196,27 @@ export function RoadmapPicker({
                               </span>
                             ) : null}
                           </span>
-                          {item.brief ? (
+                          {item.brief && !expanded.has(ref) ? (
                             <span className="mt-1.5 line-clamp-2 block text-sm whitespace-pre-line text-muted-foreground">{item.brief}</span>
                           ) : null}
                         </span>
                       </label>
+                      <button
+                        type="button"
+                        aria-expanded={expanded.has(ref)}
+                        aria-controls={`details-${ref}`}
+                        onClick={() => setExpanded((prev) => flip(prev, ref, !prev.has(ref)))}
+                        className="m-2.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-ink"
+                      >
+                        <span className="hidden sm:inline">{expanded.has(ref) ? "Hide" : "What's included"}</span>
+                        <ChevronDown className={cn("size-4 transition-transform", expanded.has(ref) && "rotate-180")} />
+                      </button>
+                      </div>
+                      {expanded.has(ref) ? (
+                        <div id={`details-${ref}`} className="mx-5 mb-4 ml-12 rounded-xl border bg-paper/60 p-4">
+                          <RoadmapDetails item={item} />
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -268,9 +287,11 @@ export function RoadmapPicker({
           {chosen.size === 0 ? "Nothing picked yet." : `${chosen.size} ${chosen.size === 1 ? "task" : "tasks"} picked`}
         </p>
         <div className="flex items-center gap-2">
-          <Link href="/tasks" className="inline-flex h-9 items-center rounded-lg px-3 text-sm text-muted-foreground hover:text-ink">
-            Cancel
-          </Link>
+          {onDone ? null : (
+            <Link href="/tasks" className="inline-flex h-9 items-center rounded-lg px-3 text-sm text-muted-foreground hover:text-ink">
+              Cancel
+            </Link>
+          )}
           <Button type="submit" disabled={pending || chosen.size === 0 || (audience === "selected" && picked.size === 0)}>
             {pending ? "Assigning…" : chosen.size === 0 ? "Assign tasks" : `Assign ${chosen.size} ${chosen.size === 1 ? "task" : "tasks"}`}
           </Button>

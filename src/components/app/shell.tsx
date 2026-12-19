@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Home,
   ListTodo,
+  Route,
   LogOut,
   Megaphone,
   Menu,
@@ -45,6 +46,7 @@ import { markNotificationsRead } from "@/server/actions/community";
 export type NavKey =
   | "home"
   | "tasks"
+  | "roadmaps"
   | "reviews"
   | "progress"
   | "people"
@@ -56,6 +58,7 @@ export type NavKey =
 const ICONS: Record<NavKey, LucideIcon> = {
   home: Home,
   tasks: ListTodo,
+  roadmaps: Route,
   reviews: ClipboardCheck,
   progress: TrendingUp,
   people: Users,

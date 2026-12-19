@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { activity, assignment, attendance, meeting, progressLog, task } from "@/db/schema";
@@ -6,7 +7,7 @@ import { addDays, dayKey, today } from "@/lib/dates";
 import { attendanceRate, bucketOf, isOverdue, type Bucket } from "@/server/queries/stats";
 
 /** A mentee's assignments in one clan, open work first, soonest due first. */
-export async function getMenteeWork(clanId: string, userId: string) {
+async function getMenteeWorkUncached(clanId: string, userId: string) {
   const rows = await db
     .select({
       id: assignment.id,
@@ -115,3 +116,6 @@ export function streakFrom(days: Map<string, number>) {
   }
   return streak;
 }
+
+/** Deduped per request, so the layout and the page share one query. */
+export const getMenteeWork = cache(getMenteeWorkUncached);

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClipboardList, Plus, Route } from "lucide-react";
 import { EmptyState, KIND_META, KindIcon, PageHeader, Panel, bucketMark } from "@/components/app/bits";
 import { buttonVariants } from "@/components/ui/button";
+import { AssignDrawer } from "@/features/tasks/assign-drawer";
 import { dueLabel, formatShortDate, today } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { Viewer } from "@/server/session";
@@ -13,12 +14,12 @@ const ORDER: Bucket[] = ["done", "waiting", "again", "todo"];
 function NewTaskLink({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex flex-wrap gap-2", className)}>
-      <Link href="/tasks/new?from=roadmap" className={buttonVariants({ variant: "outline" })}>
+      <AssignDrawer className={buttonVariants({ variant: "outline" })}>
         <Route /> From a roadmap
-      </Link>
-      <Link href="/tasks/new" className={buttonVariants()}>
+      </AssignDrawer>
+      <AssignDrawer startOn="own" className={buttonVariants()}>
         <Plus /> New task
-      </Link>
+      </AssignDrawer>
     </span>
   );
 }

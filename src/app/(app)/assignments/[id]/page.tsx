@@ -1,4 +1,5 @@
 import { ResourceList } from "@/components/app/resources";
+import { ROADMAPS } from "@/data/roadmaps";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,6 +27,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
   if (!detail) notFound();
 
   const { assignment: a, task: t, mentee, logs, timeline } = detail;
+  const roadmapOf = t.roadmapItem ? ROADMAPS.find((r) => t.roadmapItem!.startsWith(`${r.id}/`)) : undefined;
   const isOwner = a.menteeId === viewer.user.id;
   const asMentor = viewer.clans.some((c) => c.id === t.clanId && c.role === "mentor");
   if (!isOwner && !asMentor) notFound();
@@ -92,7 +94,17 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
-          <Panel title="What you'll work on" bodyClassName="space-y-5 px-5 py-5">
+          <Panel
+            title="What you'll work on"
+            bodyClassName="space-y-5 px-5 py-5"
+            action={
+              roadmapOf ? (
+                <Link href={`/roadmaps?r=${roadmapOf.id}`} className="text-sm font-medium text-pine hover:underline">
+                  Part of the {roadmapOf.title} roadmap
+                </Link>
+              ) : undefined
+            }
+          >
             {t.brief ? <RichText text={t.brief} /> : <p className="text-sm text-muted-foreground">No extra instructions.</p>}
             {t.resourceUrl ? (
               <a

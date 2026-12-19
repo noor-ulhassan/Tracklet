@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           { key: "home", href: "/home", label: "Overview" },
           { key: "reviews", href: "/reviews", label: "Reviews", count: reviewCount },
           { key: "tasks", href: "/tasks", label: "Tasks" },
+          { key: "roadmaps", href: "/roadmaps", label: "Roadmaps" },
           { key: "people", href: "/people", label: "Mentees" },
           { key: "attendance", href: "/attendance", label: "Attendance" },
           { key: "announcements", href: "/announcements", label: "Announcements" },
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       : [
           { key: "home", href: "/home", label: "This week" },
           { key: "tasks", href: "/tasks", label: "My tasks" },
+          { key: "roadmaps", href: "/roadmaps", label: "Roadmaps" },
           { key: "progress", href: "/progress", label: "My progress" },
           { key: "attendance", href: "/attendance", label: "Sessions" },
           { key: "people", href: "/people", label: "My clan" },
