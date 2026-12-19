@@ -4,16 +4,26 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ROADMAPS } from "@/data/roadmaps";
+import type { Roadmap } from "@/data/roadmaps";
 import { cn } from "@/lib/utils";
-import { RoadmapPicker } from "./roadmap-picker";
-import { TaskForm } from "./task-form";
+import dynamic from "next/dynamic";
+
+// The forms only load when the drawer opens, so pages with an "Assign" button stay light.
+const Spinner = () => (
+  <div className="grid place-items-center py-16 text-muted-foreground" role="status">
+    <Loader2 className="size-5 animate-spin" />
+    <span className="sr-only">Loading</span>
+  </div>
+);
+const RoadmapPicker = dynamic(() => import("./roadmap-picker").then((m) => m.RoadmapPicker), { loading: Spinner });
+const TaskForm = dynamic(() => import("./task-form").then((m) => m.TaskForm), { loading: Spinner });
 
 type Data = {
   clanId: string;
   mentees: { id: string; name: string }[];
   assigned: string[];
   given: Record<string, string[]>;
+  roadmaps: Roadmap[];
 };
 
 /**
@@ -100,7 +110,7 @@ export function AssignDrawer({
             <RoadmapPicker
               key={`${menteeId ?? "all"}`}
               clanId={data.clanId}
-              roadmaps={ROADMAPS}
+              roadmaps={data.roadmaps}
               mentees={data.mentees}
               assigned={data.assigned}
               given={data.given}

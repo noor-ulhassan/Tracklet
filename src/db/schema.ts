@@ -224,6 +224,43 @@ export const assignment = pgTable(
 );
 
 /** A mentee's note for one day of work on an assignment. */
+/* ----------------------------------------------------------- roadmaps -- */
+
+/** A fellowship track, e.g. Frontend. Shared by every clan in the workspace. */
+export const roadmap = pgTable("roadmap", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  summary: text("summary").notNull().default(""),
+  position: integer("position").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * One step on a roadmap. Tasks copy its content when assigned and keep a
+ * "roadmap/item" reference, so editing or deleting a step never changes work already given out.
+ */
+export const roadmapItem = pgTable(
+  "roadmap_item",
+  {
+    roadmapId: text("roadmap_id")
+      .notNull()
+      .references(() => roadmap.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    section: text("section").notNull(),
+    title: text("title").notNull(),
+    kind: text("kind", { enum: TASK_KINDS }).notNull().default("assignment"),
+    pace: text("pace"),
+    brief: text("brief"),
+    deliverable: text("deliverable"),
+    links: jsonb("links").$type<{ label: string; url: string }[]>().notNull().default([]),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.roadmapId, t.id] })],
+);
+
 export const progressLog = pgTable(
   "progress_log",
   {

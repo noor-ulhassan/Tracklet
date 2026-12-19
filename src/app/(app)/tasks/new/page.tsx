@@ -4,7 +4,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { PageHeader } from "@/components/app/bits";
 import { RoadmapPicker } from "@/features/tasks/roadmap-picker";
 import { TaskForm } from "@/features/tasks/task-form";
-import { ROADMAPS } from "@/data/roadmaps";
+import { getRoadmaps } from "@/server/queries/roadmaps";
 import { db } from "@/db";
 import { assignment, task } from "@/db/schema";
 import { cn } from "@/lib/utils";
@@ -74,7 +74,7 @@ export default async function Page({ searchParams }: PageProps<"/tasks/new">) {
         </Link>
       </nav>
       {fromRoadmap ? (
-        <RoadmapPicker clanId={viewer.clan.id} roadmaps={ROADMAPS} mentees={mentees} assigned={assigned} given={given} presetMenteeId={preset?.id} />
+        <RoadmapPicker clanId={viewer.clan.id} roadmaps={await getRoadmaps()} mentees={mentees} assigned={assigned} given={given} presetMenteeId={preset?.id} />
       ) : (
         <TaskForm clanId={viewer.clan.id} mentees={mentees} presetMenteeId={preset?.id} />
       )}

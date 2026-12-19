@@ -41,7 +41,8 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
   const behind = roster.filter((r) => r.overdue > 0).sort((a, b) => b.overdue - a.overdue);
   const quietCutoff = msAgo(5 * 86_400_000);
   const quiet = roster.filter((r) => r.overdue === 0 && (!r.lastActiveAt || r.lastActiveAt.getTime() < quietCutoff));
-  const attention = [...behind, ...quiet].slice(0, 6);
+  const needsYou = [...behind, ...quiet];
+  const attention = needsYou.slice(0, 6);
   const dueThisWeek = board.filter((t) => t.dueDate && t.dueDate >= week[0] && t.dueDate <= week[6]);
   const overdueTotal = roster.reduce((n, r) => n + r.overdue, 0);
 
@@ -108,7 +109,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
       <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[
           { label: "Awaiting review", value: queue.length, icon: ClipboardCheck, href: "/reviews", hint: "Open the review queue", tone: queue.length ? "text-pine" : "" },
-          { label: "Needs attention", value: attention.length, icon: AlertTriangle, href: "/people?filter=attention", hint: "See who needs support", tone: attention.length ? "text-late" : "" },
+          { label: "Needs attention", value: needsYou.length, icon: AlertTriangle, href: "/people?filter=attention", hint: "See who needs support", tone: needsYou.length ? "text-late" : "" },
           { label: "Overdue tasks", value: overdueTotal, icon: Flag, href: "/tasks", hint: `Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`, tone: overdueTotal ? "text-late" : "" },
           { label: "Attendance", value: formatPercent(avgAttendance), icon: Users, href: "/attendance", hint: "Late counts, excused is left out", tone: "" },
         ].map((c) => (
@@ -152,9 +153,9 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
           <Panel
             title="Your next check-ins"
             action={
-              attention.length > 0 ? (
+              needsYou.length > attention.length ? (
                 <Link href="/people?filter=attention" className="text-sm font-medium text-pine hover:underline">
-                  See everyone
+                  See all {needsYou.length}
                 </Link>
               ) : null
             }

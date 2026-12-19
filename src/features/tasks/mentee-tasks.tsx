@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RoadmapDetails } from "@/components/app/roadmap-details";
 import { findByRef } from "@/data/roadmaps";
+import { getRoadmaps } from "@/server/queries/roadmaps";
 import { CheckCircle2, ChevronDown, Hourglass, Inbox, MessageSquareText } from "lucide-react";
 import { EmptyState, KIND_META, KindIcon, PageHeader, Panel, StatusPill } from "@/components/app/bits";
 import { dueLabel, today } from "@/lib/dates";
@@ -36,7 +37,7 @@ export async function MenteeTasks({
   show?: string;
 }) {
   const show: Show = rawShow === "all" || FILTERS.includes(rawShow as Bucket) ? (rawShow as Show) : "todo";
-  const work = await getMenteeWork(viewer.clan.id, viewer.user.id);
+  const [work, roadmaps] = await Promise.all([getMenteeWork(viewer.clan.id, viewer.user.id), getRoadmaps()]);
   const todayKey = today();
   const counts: Record<Show, number> = { todo: 0, waiting: 0, again: 0, done: 0, all: work.length };
   for (const w of work) counts[w.bucket]++;
@@ -86,7 +87,7 @@ export async function MenteeTasks({
           <ul className="divide-y">
             {rows.map((w) => {
               const due = w.bucket === "done" ? null : dueLabel(w.dueDate, todayKey);
-              const rm = findByRef(w.roadmapItem);
+              const rm = findByRef(roadmaps, w.roadmapItem);
               return (
                 <li key={w.id}>
                   <Link

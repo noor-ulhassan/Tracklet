@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Plus, Route } from "lucide-react";
 import { AssignDrawer } from "@/features/tasks/assign-drawer";
 import { buttonVariants } from "@/components/ui/button";
-import { ROADMAPS } from "@/data/roadmaps";
+import { getRoadmaps } from "@/server/queries/roadmaps";
 import { notFound } from "next/navigation";
 import { Avatar, EmptyState, KIND_META, KindIcon, Panel, StatusPill } from "@/components/app/bits";
 import { dueLabel, formatDay, formatMeetingTime, formatShortDate, dayKey, timeAgo, today } from "@/lib/dates";
@@ -73,7 +73,7 @@ export async function MenteeRecord({
     ? await Promise.all([getMenteeWork(clanId, userId), getAttendanceHistory(clanId, userId)])
     : [[], []];
   const s = summarize(work);
-  const roadmapProgress = ROADMAPS.map((r) => {
+  const roadmapProgress = (await getRoadmaps()).map((r) => {
     const items = work.filter((w) => w.roadmapItem?.startsWith(`${r.id}/`));
     return { id: r.id, title: r.title, total: items.length, done: items.filter((w) => w.bucket === "done").length, items };
   }).filter((r) => r.total > 0);

@@ -75,11 +75,11 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const id = await getSessionUserId();
   if (!id) redirect("/login");
   // The user row and their memberships don't depend on each other, so fetch them together.
-  const [current, owned] = await Promise.all([getCurrentUser(), ownedClans(id)]);
+  const [current, owned, cookieStore] = await Promise.all([getCurrentUser(), ownedClans(id), cookies()]);
   if (!current) redirect("/login");
   const isAdmin = current.role === "admin";
   const clans = await withAdminClans(owned, isAdmin);
-  const wanted = (await cookies()).get(ACTIVE_CLAN_COOKIE)?.value;
+  const wanted = cookieStore.get(ACTIVE_CLAN_COOKIE)?.value;
   const active = clans.find((c) => c.id === wanted) ?? clans[0] ?? null;
   return { user: current, isAdmin, clans, clan: active };
 });

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { activity, assignment, membership, progressLog, task, TASK_KINDS } from "@/db/schema";
 import { run, UserError, zId, zOptionalText, zOptionalUrl } from "@/server/action-utils";
-import { getRoadmapItem } from "@/data/roadmaps";
+import { findByRef } from "@/data/roadmaps";
+import { getRoadmaps } from "@/server/queries/roadmaps";
 import { notify } from "@/server/notify";
 import { assertClanRole } from "@/server/session";
 
@@ -149,7 +150,8 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
   return run(async () => {
     const data = roadmapInput.parse(input);
     const { user } = await assertClanRole(data.clanId, ["mentor"]);
-    const picked = [...new Set(data.refs)].map((ref) => getRoadmapItem(ref.split("/")[0], ref.split("/")[1]));
+    const roadmaps = await getRoadmaps();
+    const picked = [...new Set(data.refs)].map((ref) => findByRef(roadmaps, ref));
     if (picked.some((p) => !p)) throw new UserError("One of those roadmap items no longer exists. Reload the page and try again.");
     const targets = await targetMentees(data.clanId, data.audience, data.menteeIds);
 

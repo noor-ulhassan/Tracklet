@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { ChevronDown, Route } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Route } from "lucide-react";
 import { and, count, eq, isNotNull } from "drizzle-orm";
 import { KIND_META, PageHeader, StatusPill } from "@/components/app/bits";
 import { RoadmapDetails } from "@/components/app/roadmap-details";
 import { buttonVariants } from "@/components/ui/button";
-import { ROADMAPS, type Roadmap } from "@/data/roadmaps";
+import type { Roadmap } from "@/data/roadmaps";
 import { db } from "@/db";
 import { assignment, task, type AssignmentStatus } from "@/db/schema";
 import { AssignDrawer } from "@/features/tasks/assign-drawer";
+import { DeleteRoadmapStep, RoadmapStepEditor } from "@/features/tasks/roadmap-step-editor";
 import { cn } from "@/lib/utils";
 import { getMenteeWork } from "@/server/queries/mentee";
+import { getRoadmaps } from "@/server/queries/roadmaps";
 import type { Viewer } from "@/server/session";
 
 type Mine = { id: string; status: AssignmentStatus };
@@ -29,18 +31,21 @@ export async function RoadmapBrowser({
   const mine = new Map<string, Mine>();
   const given = new Map<string, number>();
 
-  if (isMentor) {
-    const rows = await db
-      .select({ ref: task.roadmapItem, n: count(assignment.id) })
-      .from(task)
-      .innerJoin(assignment, eq(assignment.taskId, task.id))
-      .where(and(eq(task.clanId, viewer.clan.id), isNotNull(task.roadmapItem)))
-      .groupBy(task.roadmapItem);
-    for (const r of rows) given.set(r.ref as string, Number(r.n));
-  } else {
-    const work = await getMenteeWork(viewer.clan.id, viewer.user.id);
-    for (const w of work) if (w.roadmapItem) mine.set(w.roadmapItem, { id: w.id, status: w.status });
-  }
+  const [ROADMAPS, rows, work] = await Promise.all([
+    getRoadmaps(),
+    isMentor
+      ? db
+          .select({ ref: task.roadmapItem, n: count(assignment.id) })
+          .from(task)
+          .innerJoin(assignment, eq(assignment.taskId, task.id))
+          .where(and(eq(task.clanId, viewer.clan.id), isNotNull(task.roadmapItem)))
+          .groupBy(task.roadmapItem)
+      : Promise.resolve([]),
+    isMentor ? Promise.resolve([]) : getMenteeWork(viewer.clan.id, viewer.user.id),
+  ]);
+  for (const r of rows) given.set(r.ref as string, Number(r.n));
+  for (const w of work) if (w.roadmapItem) mine.set(w.roadmapItem, { id: w.id, status: w.status });
+  if (ROADMAPS.length === 0) return null;
 
   const started = (r: Roadmap) => r.items.filter((i) => mine.has(`${r.id}/${i.id}`)).length;
   const fallback = isMentor ? ROADMAPS[0] : (ROADMAPS.find((r) => started(r) > 0) ?? ROADMAPS[0]);
@@ -49,6 +54,7 @@ export async function RoadmapBrowser({
   const sections = new Map<string, Roadmap["items"]>();
   for (const item of roadmap.items) sections.set(item.section, [...(sections.get(item.section) ?? []), item]);
 
+  const sectionNames = [...sections.keys()];
   const doneHere = roadmap.items.filter((i) => mine.get(`${roadmap.id}/${i.id}`)?.status === "done").length;
   const assignedHere = started(roadmap);
 
@@ -63,9 +69,14 @@ export async function RoadmapBrowser({
         }
         actions={
           isMentor ? (
-            <AssignDrawer className={buttonVariants()}>
-              <Route /> Assign from a roadmap
-            </AssignDrawer>
+            <>
+              <RoadmapStepEditor roadmapId={roadmap.id} roadmapTitle={roadmap.title} sections={sectionNames} className={buttonVariants({ variant: "outline" })}>
+                <Plus /> Add a step
+              </RoadmapStepEditor>
+              <AssignDrawer className={buttonVariants()}>
+                <Route /> Assign from a roadmap
+              </AssignDrawer>
+            </>
           ) : null
         }
       />
@@ -109,10 +120,37 @@ export async function RoadmapBrowser({
         ) : null}
       </div>
 
+      {roadmap.items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed bg-card px-6 py-12 text-center">
+          <p className="font-medium text-ink">No steps on this roadmap yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isMentor ? "Add the first step. Mentors can assign it as soon as it is saved." : "Your mentors haven't added steps here yet."}
+          </p>
+          {isMentor ? (
+            <RoadmapStepEditor roadmapId={roadmap.id} roadmapTitle={roadmap.title} sections={sectionNames} className={cn(buttonVariants(), "mt-4")}>
+              <Plus /> Add a step
+            </RoadmapStepEditor>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="space-y-6">
         {[...sections.entries()].map(([section, items]) => (
           <section key={section} className="rounded-2xl border bg-card shadow-sm">
-            <h2 className="border-b px-5 py-3.5 font-heading text-base font-semibold text-ink">{section}</h2>
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+              <h2 className="font-heading text-base font-semibold text-ink">{section}</h2>
+              {isMentor ? (
+                <RoadmapStepEditor
+                  roadmapId={roadmap.id}
+                  roadmapTitle={roadmap.title}
+                  sections={sectionNames}
+                  section={section}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-pine transition-colors hover:bg-pine-wash"
+                >
+                  <Plus className="size-4" /> Add a step here
+                </RoadmapStepEditor>
+              ) : null}
+            </div>
             <ul className="divide-y">
               {items.map((item) => {
                 const ref = `${roadmap.id}/${item.id}`;
@@ -144,7 +182,24 @@ export async function RoadmapBrowser({
                       </summary>
                       <div className="border-t border-dashed bg-paper/50 px-5 py-4 sm:pl-[4.25rem]">
                         <RoadmapDetails item={item} />
-                        {own ? (
+                        {isMentor ? (
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <RoadmapStepEditor
+                              roadmapId={roadmap.id}
+                              roadmapTitle={roadmap.title}
+                              sections={sectionNames}
+                              item={item}
+                              className={buttonVariants({ size: "sm", variant: "outline" })}
+                            >
+                              <Pencil /> Edit step
+                            </RoadmapStepEditor>
+                            <DeleteRoadmapStep
+                              roadmapId={roadmap.id}
+                              item={item}
+                              className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "text-late hover:bg-coral hover:text-coral-ink")}
+                            />
+                          </div>
+                        ) : own ? (
                           <Link href={`/assignments/${own.id}`} className={cn(buttonVariants({ size: "sm" }), "mt-4")}>
                             Open your task
                           </Link>

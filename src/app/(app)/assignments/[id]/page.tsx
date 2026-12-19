@@ -1,5 +1,5 @@
 import { ResourceList } from "@/components/app/resources";
-import { ROADMAPS } from "@/data/roadmaps";
+import { getRoadmaps } from "@/server/queries/roadmaps";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,11 +23,11 @@ export const metadata: Metadata = { title: "Task" };
 
 export default async function AssignmentPage({ params }: PageProps<"/assignments/[id]">) {
   const { id } = await params;
-  const [viewer, detail] = await Promise.all([getViewer(), getAssignmentDetail(id)]);
+  const [viewer, detail, roadmaps] = await Promise.all([getViewer(), getAssignmentDetail(id), getRoadmaps()]);
   if (!detail) notFound();
 
   const { assignment: a, task: t, mentee, logs, timeline } = detail;
-  const roadmapOf = t.roadmapItem ? ROADMAPS.find((r) => t.roadmapItem!.startsWith(`${r.id}/`)) : undefined;
+  const roadmapOf = t.roadmapItem ? roadmaps.find((r) => t.roadmapItem!.startsWith(`${r.id}/`)) : undefined;
   const isOwner = a.menteeId === viewer.user.id;
   const asMentor = viewer.clans.some((c) => c.id === t.clanId && c.role === "mentor");
   if (!isOwner && !asMentor) notFound();

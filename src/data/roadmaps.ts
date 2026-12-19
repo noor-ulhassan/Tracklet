@@ -1,9 +1,9 @@
 import type { TaskKind } from "@/db/schema";
 
 /**
- * The Dev Weekends fellowship roadmaps. Mentors pick items from here when they
- * assign work; each item becomes a normal task with its links attached.
- * Item ids are stable: they are saved on tasks so we can show what was already assigned.
+ * The Dev Weekends fellowship roadmaps as they ship. The database is filled from
+ * this list the first time roadmaps are read; after that mentors edit them in the app
+ * and the database is the source of truth. Item ids are saved on tasks, so keep them stable.
  */
 export type RoadmapItem = {
   id: string;
@@ -30,7 +30,7 @@ const JS_URDU = "https://www.youtube.com/watch?v=Hr5iLG7sUa0&list=PLu71SKxNbfoBu
 const NODE_FCC = "https://www.youtube.com/watch?v=ohIAiuHMKMI&list=PLinedj3B30sDby4Al-i13hQJGQoRQDfPo";
 const TS_BASICS = "https://youtu.be/BCg4U1FzODs";
 
-export const ROADMAPS: Roadmap[] = [
+export const DEFAULT_ROADMAPS: Roadmap[] = [
   {
     id: "frontend",
     title: "Frontend",
@@ -550,15 +550,11 @@ export const ROADMAPS: Roadmap[] = [
   },
 ];
 
-export function getRoadmapItem(roadmapId: string, itemId: string) {
-  const roadmap = ROADMAPS.find((r) => r.id === roadmapId);
-  const item = roadmap?.items.find((i) => i.id === itemId);
-  return roadmap && item ? { roadmap, item } : null;
-}
-
-/** "frontend/html-css" -> the roadmap and item it points to. */
-export function findByRef(ref: string | null) {
+/** "frontend/html-css" -> the roadmap and item it points to, in the given list. */
+export function findByRef(roadmaps: Roadmap[], ref: string | null) {
   if (!ref) return null;
   const [roadmapId, itemId] = ref.split("/");
-  return getRoadmapItem(roadmapId, itemId);
+  const roadmap = roadmaps.find((r) => r.id === roadmapId);
+  const item = roadmap?.items.find((i) => i.id === itemId);
+  return roadmap && item ? { roadmap, item } : null;
 }

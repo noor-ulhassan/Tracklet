@@ -6,7 +6,12 @@ import { getSessionCookie } from "better-auth/cookies";
  * exists; every page and action still verifies the session for real.
  */
 export function proxy(request: NextRequest) {
-  if (!getSessionCookie(request)) {
+  const signedIn = Boolean(getSessionCookie(request));
+  // The front door: send people straight on without rendering a page that only redirects.
+  if (request.nextUrl.pathname === "/") {
+    return NextResponse.redirect(new URL(signedIn ? "/home" : "/login", request.url));
+  }
+  if (!signedIn) {
     const url = new URL("/login", request.url);
     const path = request.nextUrl.pathname + request.nextUrl.search;
     if (path !== "/") url.searchParams.set("next", path);
@@ -17,7 +22,9 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/home/:path*",
+    "/roadmaps/:path*",
     "/tasks/:path*",
     "/assignments/:path*",
     "/reviews/:path*",
