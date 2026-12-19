@@ -4,9 +4,10 @@ import { and, eq, max } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { roadmap, roadmapItem, TASK_KINDS } from "@/db/schema";
+import { roadmap, roadmapItem } from "@/db/schema";
 import { newId } from "@/lib/id";
-import { run, UserError, zId, zOptionalText } from "@/server/action-utils";
+import { run, UserError, zId } from "@/server/action-utils";
+import { roadmapStepFields } from "@/server/roadmap-schema";
 import { ROADMAPS_TAG } from "@/server/queries/roadmaps";
 import { assertSignedIn, ForbiddenError, getClanAccess } from "@/server/session";
 
@@ -19,25 +20,10 @@ async function assertCanEditRoadmaps() {
   return user;
 }
 
-const linkInput = z.object({
-  label: z.string().trim().min(1, "Give every link a name.").max(120),
-  url: z
-    .string()
-    .trim()
-    .url("One of the links isn't a full web address. Start it with https://")
-    .refine((v) => /^https?:\/\//i.test(v), "Links need to start with http:// or https://"),
-});
-
-const stepInput = z.object({
+const stepInput = roadmapStepFields.extend({
   roadmapId: zId,
   itemId: zId.optional(),
   section: z.string().trim().min(1, "Pick or type a section.").max(80),
-  title: z.string().trim().min(2, "Give the step a title.").max(140),
-  kind: z.enum(TASK_KINDS),
-  pace: zOptionalText(80),
-  brief: zOptionalText(4000),
-  deliverable: zOptionalText(600),
-  links: z.array(linkInput).max(20, "Keep it to 20 links or fewer.").default([]),
 });
 export type RoadmapStepInput = z.input<typeof stepInput>;
 

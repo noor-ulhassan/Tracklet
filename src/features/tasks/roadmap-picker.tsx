@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, Pencil, Plus, Undo2 } from "lucide-react";
 import { RoadmapDetails } from "@/components/app/roadmap-details";
 import { KIND_META, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import type { Roadmap } from "@/data/roadmaps";
+import type { Roadmap, RoadmapItem } from "@/data/roadmaps";
+import { RoadmapStepEditor } from "./roadmap-step-editor";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { assignFromRoadmap } from "@/server/actions/tasks";
@@ -20,7 +21,7 @@ type Audience = "clan" | "selected";
 
 export function RoadmapPicker({
   clanId,
-  roadmaps,
+  roadmaps: initialRoadmaps,
   mentees,
   assigned,
   given,
@@ -39,6 +40,10 @@ export function RoadmapPicker({
   onDone?: () => void;
 }) {
   const router = useRouter();
+  // Local copy so steps edited or added here show at once, without reloading the page.
+  const [roadmaps, setRoadmaps] = useState(initialRoadmaps);
+  // Steps reworded for this assignment only, by "roadmap/item".
+  const [overrides, setOverrides] = useState<Record<string, RoadmapItem>>({});
   const [pending, act] = useAction();
   const [roadmapId, setRoadmapId] = useState(roadmaps[0].id);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -86,6 +91,28 @@ export function RoadmapPicker({
     });
   }
 
+  function saveToRoadmap(roadmapId: string, saved: RoadmapItem) {
+    const ref = `${roadmapId}/${saved.id}`;
+    setRoadmaps((prev) =>
+      prev.map((r) => {
+        if (r.id !== roadmapId) return r;
+        const exists = r.items.some((i) => i.id === saved.id);
+        return { ...r, items: exists ? r.items.map((i) => (i.id === saved.id ? saved : i)) : [...r.items, saved] };
+      }),
+    );
+    setOverrides((prev) => {
+      const next = { ...prev };
+      delete next[ref];
+      return next;
+    });
+    setChosen((prev) => new Set(prev).add(ref));
+  }
+
+  function keepForAssignment(ref: string, edited: RoadmapItem) {
+    setOverrides((prev) => ({ ...prev, [ref]: edited }));
+    setChosen((prev) => new Set(prev).add(ref));
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     act(
@@ -93,6 +120,14 @@ export function RoadmapPicker({
         assignFromRoadmap({
           clanId,
           refs: [...chosen],
+          overrides: Object.fromEntries(
+            [...chosen]
+              .filter((ref) => overrides[ref])
+              .map((ref) => {
+                const o = overrides[ref];
+                return [ref, { title: o.title, kind: o.kind, pace: o.pace, brief: o.brief, deliverable: o.deliverable, links: o.links }];
+              }),
+          ),
           dueDate: dueDate || undefined,
           points: Number(points),
           audience,
@@ -149,20 +184,34 @@ export function RoadmapPicker({
               key={section}
               title={section}
               action={
-                open.length > 1 ? (
-                  <button type="button" onClick={() => toggleSection(items)} className="text-sm font-medium text-pine hover:underline">
-                    {all ? "Clear section" : "Select all"}
-                  </button>
-                ) : undefined
+                <span className="flex items-center gap-3">
+                  <RoadmapStepEditor
+                    roadmapId={roadmap.id}
+                    roadmapTitle={roadmap.title}
+                    sections={sections.map(([name]) => name)}
+                    section={section}
+                    onSaved={(saved) => saveToRoadmap(roadmap.id, saved)}
+                    className="inline-flex items-center gap-1 text-sm font-medium text-pine hover:underline"
+                  >
+                    <Plus className="size-3.5" /> Add a step
+                  </RoadmapStepEditor>
+                  {open.length > 1 ? (
+                    <button type="button" onClick={() => toggleSection(items)} className="text-sm font-medium text-pine hover:underline">
+                      {all ? "Clear section" : "Select all"}
+                    </button>
+                  ) : null}
+                </span>
               }
             >
               <ul className="divide-y">
-                {items.map((item) => {
-                  const ref = refOf(item.id);
+                {items.map((base) => {
+                  const ref = refOf(base.id);
+                  const edited = overrides[ref];
+                  const item = edited ?? base;
                   const already = hasIt(ref);
                   const Icon = KIND_META[item.kind].icon;
                   return (
-                    <li key={item.id}>
+                    <li key={base.id}>
                       <div className="flex items-start">
                       <label
                         className={cn(
@@ -184,6 +233,11 @@ export function RoadmapPicker({
                                 <Check className="size-3" /> {hasItLabel}
                               </span>
                             ) : null}
+                            {edited ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-iris px-2 py-0.5 text-xs font-medium text-iris-ink">
+                                <Pencil className="size-3" /> Changed for this assignment
+                              </span>
+                            ) : null}
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                             <span className="inline-flex items-center gap-1.5">
@@ -197,20 +251,49 @@ export function RoadmapPicker({
                             ) : null}
                           </span>
                           {item.brief && !expanded.has(ref) ? (
-                            <span className="mt-1.5 line-clamp-2 block text-sm whitespace-pre-line text-muted-foreground">{item.brief}</span>
+                            <span className="mt-1.5 line-clamp-2 text-sm whitespace-pre-line text-muted-foreground">{item.brief}</span>
                           ) : null}
                         </span>
                       </label>
+                      <div className="my-2.5 mr-2.5 flex shrink-0 items-center">
+                      {edited ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOverrides((prev) => {
+                              const next = { ...prev };
+                              delete next[ref];
+                              return next;
+                            })
+                          }
+                          className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-ink"
+                          aria-label={`Undo changes to ${base.title}`}
+                        >
+                          <Undo2 className="size-4" /> <span className="hidden sm:inline">Undo</span>
+                        </button>
+                      ) : null}
+                      <RoadmapStepEditor
+                        roadmapId={roadmap.id}
+                        roadmapTitle={roadmap.title}
+                        sections={sections.map(([name]) => name)}
+                        item={item}
+                        onUseHere={(next) => keepForAssignment(ref, next)}
+                        onSaved={(saved) => saveToRoadmap(roadmap.id, saved)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-ink"
+                      >
+                        <Pencil className="size-3.5" /> <span className="hidden sm:inline">Edit</span>
+                      </RoadmapStepEditor>
                       <button
                         type="button"
                         aria-expanded={expanded.has(ref)}
                         aria-controls={`details-${ref}`}
                         onClick={() => setExpanded((prev) => flip(prev, ref, !prev.has(ref)))}
-                        className="m-2.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-ink"
+                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-ink"
                       >
                         <span className="hidden sm:inline">{expanded.has(ref) ? "Hide" : "What's included"}</span>
                         <ChevronDown className={cn("size-4 transition-transform", expanded.has(ref) && "rotate-180")} />
                       </button>
+                      </div>
                       </div>
                       {expanded.has(ref) ? (
                         <div id={`details-${ref}`} className="mx-5 mb-4 ml-12 rounded-xl border bg-paper/60 p-4">

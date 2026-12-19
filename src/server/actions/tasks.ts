@@ -7,6 +7,7 @@ import { activity, assignment, membership, progressLog, task, TASK_KINDS } from 
 import { run, UserError, zId, zOptionalText, zOptionalUrl } from "@/server/action-utils";
 import { findByRef } from "@/data/roadmaps";
 import { getRoadmaps } from "@/server/queries/roadmaps";
+import { roadmapStepFields } from "@/server/roadmap-schema";
 import { notify } from "@/server/notify";
 import { assertClanRole } from "@/server/session";
 
@@ -132,6 +133,8 @@ const roadmapInput = z.object({
   clanId: zId,
   /** "roadmap/item" pairs, e.g. "frontend/html-css". */
   refs: z.array(z.string().min(3).max(130)).min(1, "Pick at least one task from a roadmap.").max(60),
+  /** Steps the mentor reworded for this assignment only. The roadmap itself stays as it is. */
+  overrides: z.record(z.string().min(3).max(130), roadmapStepFields).default({}),
   dueDate: z
     .string()
     .optional()
@@ -172,13 +175,18 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
 
     let created = 0;
     for (const p of picked) {
-      const { roadmap, item } = p!;
-      const ref = `${roadmap.id}/${item.id}`;
+      const { roadmap } = p!;
+      const ref = `${roadmap.id}/${p!.item.id}`;
+      const edited = data.overrides[ref];
+      const item = edited
+        ? { ...edited, pace: edited.pace ?? undefined, brief: edited.brief ?? undefined, deliverable: edited.deliverable ?? undefined }
+        : p!.item;
       if (data.audience === "clan" && alreadyClan.has(ref)) continue;
       if (data.audience === "selected") {
         // Whole-clan copies already reach every mentee; selected copies get the new people added.
         if (alreadyClan.has(ref)) continue;
-        const earlier = selectedByRef.get(ref);
+        // A reworded step gets its own task, so the earlier wording isn't overwritten.
+        const earlier = edited ? undefined : selectedByRef.get(ref);
         if (earlier) {
           const before = await db.select({ id: assignment.id }).from(assignment).where(eq(assignment.taskId, earlier));
           await assignAndNotify(earlier, item.title, targets);

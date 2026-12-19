@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { KIND_META } from "@/components/app/bits";
 import {
@@ -42,6 +43,8 @@ export function RoadmapStepEditor({
   section,
   className,
   children,
+  onSaved,
+  onUseHere,
 }: {
   roadmapId: string;
   roadmapTitle: string;
@@ -50,6 +53,10 @@ export function RoadmapStepEditor({
   section?: string;
   className?: string;
   children: ReactNode;
+  /** Called with the step as saved to the roadmap. */
+  onSaved?: (item: RoadmapItem) => void;
+  /** While assigning: keep the changes for this assignment only, without touching the roadmap. */
+  onUseHere?: (item: RoadmapItem) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -66,6 +73,8 @@ export function RoadmapStepEditor({
               sections={sections}
               item={item}
               section={section}
+              onSaved={onSaved}
+              onUseHere={onUseHere}
               onDone={() => setOpen(false)}
             />
           ) : null}
@@ -82,6 +91,8 @@ function StepForm({
   item,
   section,
   onDone,
+  onSaved,
+  onUseHere,
 }: {
   roadmapId: string;
   roadmapTitle: string;
@@ -89,6 +100,8 @@ function StepForm({
   item?: RoadmapItem;
   section?: string;
   onDone: () => void;
+  onSaved?: (item: RoadmapItem) => void;
+  onUseHere?: (item: RoadmapItem) => void;
 }) {
   const router = useRouter();
   const [pending, act] = useAction();
@@ -105,23 +118,54 @@ function StepForm({
     setLinks((prev) => prev.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   }
 
+  const forAssigning = Boolean(item && onUseHere);
+
+  /** The form as a roadmap step, trimmed the way the server will store it. */
+  function current(id: string): RoadmapItem {
+    return {
+      id,
+      section: sectionName.trim(),
+      title: title.trim(),
+      kind,
+      pace: pace.trim() || undefined,
+      brief: brief.trim() || undefined,
+      deliverable: deliverable.trim() || undefined,
+      links: links.filter((l) => l.label.trim() || l.url.trim()).map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
+    };
+  }
+
+  function keepForAssignment() {
+    const next = current(item!.id);
+    if (next.title.length < 2) return toast.error("Give the step a title.");
+    if (next.links.some((l) => !l.label)) return toast.error("Give every link a name.");
+    if (next.links.some((l) => !/^https?:\/\/\S+\.\S+/i.test(l.url))) return toast.error("Links need to start with http:// or https://");
+    onUseHere!(next);
+    toast.success("Changed for this assignment");
+    onDone();
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
+    // The drawer is portalled, but React still bubbles submit to any form it was opened from
+    // (the roadmap picker). Stop here so saving a step never assigns tasks by accident.
+    e.stopPropagation();
+    const values = current(item?.id ?? "");
     act(
       () =>
         saveRoadmapStep({
           roadmapId,
           itemId: item?.id,
-          section: sectionName,
-          title,
+          section: values.section,
+          title: values.title,
           kind,
-          pace,
-          brief,
-          deliverable,
-          links: links.filter((l) => l.label.trim() || l.url.trim()),
+          pace: values.pace,
+          brief: values.brief,
+          deliverable: values.deliverable,
+          links: values.links,
         }),
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
+          onSaved?.({ ...values, id: saved.id });
           onDone();
           router.refresh();
         },
@@ -134,7 +178,9 @@ function StepForm({
       <SheetHeader className="border-b bg-card px-6 py-5">
         <SheetTitle className="font-heading text-xl">{item ? "Edit step" : "Add a step"}</SheetTitle>
         <SheetDescription>
-          {roadmapTitle} roadmap. {item ? "Tasks already assigned from this step keep what they had." : "Mentors can assign it as soon as you save."}
+          {forAssigning
+            ? "Change it just for the tasks you are about to assign, or save it to the roadmap for every clan."
+            : `${roadmapTitle} roadmap. ${item ? "Tasks already assigned from this step keep what they had." : "Mentors can assign it as soon as you save."}`}
         </SheetDescription>
       </SheetHeader>
 
@@ -210,14 +256,26 @@ function StepForm({
         </fieldset>
       </div>
 
-      <SheetFooter className="sticky bottom-0 flex-row justify-end border-t bg-card px-6 py-4">
+      <SheetFooter className="sticky bottom-0 flex-row flex-wrap justify-end border-t bg-card px-6 py-4">
         <Button type="button" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" /> : null}
-          {item ? "Save step" : "Add step"}
-        </Button>
+        {forAssigning ? (
+          <>
+            <Button type="submit" variant="outline" disabled={pending}>
+              {pending ? <Loader2 className="animate-spin" /> : null}
+              Save to the roadmap
+            </Button>
+            <Button type="button" onClick={keepForAssignment} disabled={pending}>
+              Use for this assignment
+            </Button>
+          </>
+        ) : (
+          <Button type="submit" disabled={pending}>
+            {pending ? <Loader2 className="animate-spin" /> : null}
+            {item ? "Save step" : "Add step"}
+          </Button>
+        )}
       </SheetFooter>
     </form>
   );
