@@ -32,12 +32,12 @@ export function SkHeader({ action = true, sub = true }: { action?: boolean; sub?
 
 export function SkStats({ count = 4 }: { count?: number }) {
   return (
-    <div className={cn("grid gap-3 sm:grid-cols-2", count === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+    <div className={cn("grid grid-cols-2 gap-3", count === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="rounded-2xl border bg-card p-5">
-          <Bone className="h-3.5 w-24" />
-          <Bone className="mt-3 h-8 w-14 rounded-lg" />
-          <Bone className="mt-3 h-3 w-32" />
+        <div key={i} className="rounded-2xl border bg-card p-4">
+          <Bone className="h-3.5 w-24 max-w-full" />
+          <Bone className="mt-4 h-8 w-14 rounded-lg" />
+          <Bone className="mt-2 h-3 w-28 max-w-full" />
         </div>
       ))}
     </div>
@@ -78,7 +78,7 @@ export function SkList({ rows = 5, title = true }: { rows?: number; title?: bool
 
 export function SkCards({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="rounded-2xl border bg-card p-5">
           <div className="flex items-center gap-3">
@@ -115,7 +115,7 @@ export function SkPanel({ lines = 4, className }: { lines?: number; className?: 
 /** Main column plus a narrower side column, as on home and detail pages. */
 export function SkSplit({ main, side }: { main: React.ReactNode; side: React.ReactNode }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 space-y-6">{main}</div>
       <div className="space-y-6">{side}</div>
     </div>

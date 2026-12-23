@@ -72,7 +72,7 @@ export function PrivateNotes({
               <div className="min-w-0 flex-1">
                 <p className="text-sm whitespace-pre-line text-ink/90">{n.body}</p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  {n.author} · {n.when}
+                  {n.author}, {n.when}
                 </p>
               </div>
               {n.canDelete ? (

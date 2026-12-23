@@ -105,7 +105,7 @@ function MeetingFields({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
         <div className="space-y-1.5">
           <Label htmlFor="meeting-start">Date and time</Label>
           <Input

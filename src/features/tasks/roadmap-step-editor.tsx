@@ -208,7 +208,7 @@ function StepForm({
           <Input id="step-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={140} placeholder="e.g. React hooks in depth" />
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="step-section">Section</Label>
             <Input id="step-section" list={listId} value={sectionName} onChange={(e) => setSectionName(e.target.value)} required maxLength={80} />

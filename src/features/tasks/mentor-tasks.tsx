@@ -98,8 +98,9 @@ function TaskRow({ task, todayKey }: { task: TaskBoardRow; todayKey: string }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-ink">{task.title}</span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">
-          {KIND_META[task.kind].label} · {audience} ·{" "}
+        <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          <span>{KIND_META[task.kind].label}</span>
+          <span>{audience}</span>
           <span>{due ?? "No due date"}</span>
         </span>
       </span>
@@ -114,7 +115,7 @@ function TaskRow({ task, todayKey }: { task: TaskBoardRow; todayKey: string }) {
               className="flex h-1.5 overflow-hidden rounded-full bg-muted"
             >
               {ORDER.map((b) =>
-                task.counts[b] > 0 ? (
+                b !== "todo" && task.counts[b] > 0 ? (
                   <span key={b} className={bucketMark(b)} style={{ width: `${(task.counts[b] / task.assigned) * 100}%` }} />
                 ) : null,
               )}

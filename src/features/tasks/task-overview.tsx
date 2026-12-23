@@ -32,9 +32,11 @@ export function TaskOverview({ overview }: { overview: Overview }) {
       <PageHeader
         title={task.title}
         description={
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <KindIcon kind={task.kind} className="size-4" />
-            {meta.join(" · ")}
+            {meta.map((m) => (
+              <span key={m}>{m}</span>
+            ))}
           </span>
         }
         actions={
@@ -44,7 +46,7 @@ export function TaskOverview({ overview }: { overview: Overview }) {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6 lg:order-2 lg:space-y-6">
           <Panel title="Progress">
             <div className="space-y-4 px-5 py-4">
@@ -58,7 +60,7 @@ export function TaskOverview({ overview }: { overview: Overview }) {
                     className="flex h-2 overflow-hidden rounded-full bg-muted"
                   >
                     {ORDER.map((b) =>
-                      counts[b] > 0 ? (
+                      b !== "todo" && counts[b] > 0 ? (
                         <span key={b} className={bucketMark(b)} style={{ width: `${(counts[b] / total) * 100}%` }} />
                       ) : null,
                     )}
@@ -67,7 +69,7 @@ export function TaskOverview({ overview }: { overview: Overview }) {
                     {(["todo", "waiting", "again", "done"] as Bucket[]).map((b) => (
                       <li key={b} className="flex items-center justify-between text-sm">
                         <span className="flex items-center gap-2 text-muted-foreground">
-                          <span className={cn("size-2.5 rounded-full", bucketMark(b))} aria-hidden />
+                          <span className={cn("size-2.5 rounded-full", b === "todo" ? "border border-input bg-muted" : bucketMark(b))} aria-hidden />
                           {BUCKET_LABEL[b]}
                         </span>
                         <span className="font-medium text-ink tabular">{counts[b]}</span>
@@ -125,23 +127,17 @@ export function TaskOverview({ overview }: { overview: Overview }) {
                       <Avatar name={a.menteeName} image={a.menteeImage} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-ink">{a.menteeName}</span>
-                        <span className="block text-xs text-muted-foreground lg:hidden">
-                          {a.logDays} {a.logDays === 1 ? "day" : "days"} logged
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {[
+                            a.pointsAwarded !== null ? `${a.pointsAwarded} points` : a.submittedAt ? `Sent ${timeAgo(new Date(a.submittedAt))}` : null,
+                            a.logDays === 0 ? "Nothing logged yet" : `${a.logDays} ${a.logDays === 1 ? "day" : "days"} logged`,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
                         </span>
                       </span>
                       <StatusPill status={a.status} />
-                      <span className="hidden w-28 shrink-0 text-right text-sm text-muted-foreground tabular lg:block">
-                        {a.logDays} {a.logDays === 1 ? "day" : "days"} logged
-                      </span>
-                      <span className="hidden w-28 shrink-0 text-right text-sm text-muted-foreground lg:block">
-                        {a.submittedAt ? `Sent ${timeAgo(new Date(a.submittedAt))}` : "Not sent"}
-                      </span>
-                      <span className="hidden w-16 shrink-0 text-right text-sm text-muted-foreground tabular sm:block">
-                        {a.pointsAwarded !== null ? `${a.pointsAwarded} pts` : "–"}
-                      </span>
-                      <span className="w-14 shrink-0 text-right text-sm font-medium text-pine">
-                        {a.status === "submitted" ? "Review" : null}
-                      </span>
+                      {a.status === "submitted" ? <span className="shrink-0 text-sm font-medium text-pine">Review</span> : null}
                     </Link>
                   </li>
                 ))}

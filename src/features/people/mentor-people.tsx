@@ -72,7 +72,7 @@ export async function MentorPeople({
 
       <div className="space-y-6">
         <Panel>
-          {rows.length === 0 ? (
+          {all.length === 0 ? (
             <EmptyState icon={Users} title="No mentees yet" action={<AddPeopleDialog clanId={clanId} />}>
               Add mentees by email. They show up here with their tasks, attendance and last activity.
             </EmptyState>

@@ -120,7 +120,7 @@ export async function MenteeRecord({
       </Link>
 
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-4">
+        <div className="flex min-w-0 flex-1 basis-80 items-start gap-4">
           <Avatar name={person.name} image={person.image} size="xl" />
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -182,7 +182,7 @@ export async function MenteeRecord({
                 <Metric label="Attendance" value={formatPercent(rate)} hint={`${s.points} points earned`} />
               </div>
 
-              <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 <div className="min-w-0 space-y-6">
                   <Panel title="Needs your attention">
                     {attention.length === 0 ? (

@@ -62,7 +62,7 @@ export async function AnnouncementsPage({ viewer }: { viewer: ClanViewer }) {
                   <div className="mt-4 flex items-center gap-2.5 text-sm text-muted-foreground">
                     <Avatar name={author} image={p.authorImage} size="sm" />
                     <span>
-                      {author} · {timeAgo(p.createdAt, now)}
+                      {author}, {timeAgo(p.createdAt, now)}
                     </span>
                   </div>
                 </article>

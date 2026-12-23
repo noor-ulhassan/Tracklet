@@ -423,7 +423,7 @@ function NotificationList({ items: loaded }: { items: Promise<Notice[]> }) {
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[340px] p-0">
+      <PopoverContent align="end" collisionPadding={12} className="w-[340px] max-w-[calc(100vw-1.5rem)] p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <p className="text-sm font-semibold text-ink">Notifications</p>
           {unread > 0 ? <span className="text-xs text-muted-foreground">{unread} new</span> : null}

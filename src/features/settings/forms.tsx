@@ -45,7 +45,7 @@ export function ProfileForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-5 sm:grid-cols-2">
+    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
       <Field id="name" label="Full name">
         <Input id="name" name="name" defaultValue={initial.name} required minLength={2} autoComplete="name" />
       </Field>
@@ -106,7 +106,7 @@ export function PasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-5 sm:grid-cols-2">
+    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
       <div className="sm:col-span-2 sm:max-w-[calc(50%-0.625rem)]">
         <Field id="current" label="Current password">
           <Input id="current" name="current" type="password" required autoComplete="current-password" />

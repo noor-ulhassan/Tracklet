@@ -123,7 +123,7 @@ export function TaskForm({
           <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={140} />
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="kind">Kind</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as TaskKind)}>
@@ -288,7 +288,7 @@ export function TaskForm({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Keep task</AlertDialogCancel>
-                <AlertDialogAction onClick={remove}>Delete task</AlertDialogAction>
+                <AlertDialogAction variant="destructive" onClick={remove}>Delete task</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>

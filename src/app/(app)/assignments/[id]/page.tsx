@@ -55,6 +55,25 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
     isMentee: e.authorId === a.menteeId,
   }));
 
+  const details = (
+    <Panel title="Details">
+      <dl className="divide-y text-sm">
+        {[
+          ["Due", t.dueDate ? formatShortDate(t.dueDate) : "No due date"],
+          ["Assigned", formatShortDate(dayKey(a.createdAt))],
+          ["Started", a.startedAt ? formatShortDate(dayKey(a.startedAt)) : "Not yet"],
+          ["Sent for review", a.submittedAt ? formatShortDate(dayKey(a.submittedAt)) : "Not yet"],
+          ["Points", a.pointsAwarded !== null ? `${a.pointsAwarded} of ${t.points}` : `${t.points} available`],
+        ].map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4 px-5 py-2.5">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-right text-ink tabular">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
+  );
+
   return (
     <div className="space-y-6">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
@@ -94,8 +113,9 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
         </div>
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-6">
+      {/* On smaller screens: the brief, then what to do about it, then the log. */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr]">
+        <div className="min-w-0">
           <Panel
             title="What you'll work on"
             bodyClassName="space-y-5 px-5 py-5"
@@ -127,6 +147,9 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
             ) : null}
           </Panel>
 
+        </div>
+
+        <div className="order-last min-w-0 space-y-6 xl:order-none xl:col-start-1 xl:row-start-2">
           <div id="log" className="scroll-mt-20">
             <ProgressLog
               assignmentId={a.id}
@@ -146,9 +169,10 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
               <CommentBox assignmentId={a.id} placeholder={isOwner ? "Ask your mentors a question" : `Message ${mentee.name.split(" ")[0]}`} />
             </div>
           </Panel>
+          <div className="xl:hidden">{details}</div>
         </div>
 
-        <aside className="space-y-6 xl:sticky xl:top-6 xl:self-start">
+        <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-start">
           {isOwner ? (
             <AssignmentActions
               assignmentId={a.id}
@@ -174,22 +198,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
             />
           )}
 
-          <Panel title="Details">
-            <dl className="divide-y text-sm">
-              {[
-                ["Due", t.dueDate ? formatShortDate(t.dueDate) : "No due date"],
-                ["Assigned", formatShortDate(dayKey(a.createdAt))],
-                ["Started", a.startedAt ? formatShortDate(dayKey(a.startedAt)) : "Not yet"],
-                ["Sent for review", a.submittedAt ? formatShortDate(dayKey(a.submittedAt)) : "Not yet"],
-                ["Points", a.pointsAwarded !== null ? `${a.pointsAwarded} of ${t.points}` : `${t.points} available`],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4 px-5 py-2.5">
-                  <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="text-right text-ink tabular">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
+          <div className="hidden xl:block">{details}</div>
         </aside>
       </div>
     </div>

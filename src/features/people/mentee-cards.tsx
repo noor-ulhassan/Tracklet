@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardCheck, Clock, Flag, Inbox, ListPlus } from "lucide-react";
+import { ClipboardCheck, Clock, Inbox, ListPlus } from "lucide-react";
 import { Avatar } from "@/components/app/bits";
 import { AssignDrawer } from "@/features/tasks/assign-drawer";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ export type MenteeCardItem = RosterItem & { overdue: number; quiet: boolean };
 
 export function MenteeCards({ rows }: { rows: MenteeCardItem[] }) {
   return (
-    <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
       {rows.map((r) => {
         const tone = TONE[r.standing.tone];
         const pct = r.total === 0 ? 0 : Math.round((r.done / r.total) * 100);
@@ -24,7 +24,7 @@ export function MenteeCards({ rows }: { rows: MenteeCardItem[] }) {
         return (
           <li
             key={r.id}
-            className="group relative rounded-2xl border bg-card p-5 shadow-sm transition-all hover:border-pine/40 hover:shadow-md"
+            className="group relative rounded-2xl border bg-card p-4 transition-colors hover:border-pine/50 sm:p-5"
           >
             <div className="flex items-start gap-3">
               <Avatar name={r.name} image={r.image} size="lg" />
@@ -39,10 +39,6 @@ export function MenteeCards({ rows }: { rows: MenteeCardItem[] }) {
                   <Clock className="size-3" /> {r.lastActive}
                 </p>
               </div>
-              <span className={cn("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium", tone.pill)}>
-                <span className={cn("size-1.5 rounded-full", tone.dot)} />
-                {r.standing.tone === "good" ? "On track" : r.standing.tone === "warn" ? "Slipping" : "At risk"}
-              </span>
               <div className="relative z-10 -mr-1.5">
                 <MemberMenu membershipId={r.membershipId} name={r.name} role="mentee" />
               </div>
@@ -61,6 +57,12 @@ export function MenteeCards({ rows }: { rows: MenteeCardItem[] }) {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-1.5">
+              {empty ? null : (
+                <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", tone.pill)}>
+                  <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />
+                  {r.overdue > 0 ? `${r.overdue} overdue` : "On track"}
+                </span>
+              )}
               {empty ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-butter px-2 py-0.5 text-xs font-medium text-butter-ink">
                   <Inbox className="size-3" /> No tasks yet
@@ -69,11 +71,6 @@ export function MenteeCards({ rows }: { rows: MenteeCardItem[] }) {
               {r.waiting > 0 ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-pine-wash px-2 py-0.5 text-xs font-medium text-pine-deep">
                   <ClipboardCheck className="size-3" /> {r.waiting} to review
-                </span>
-              ) : null}
-              {r.overdue > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-coral px-2 py-0.5 text-xs font-medium text-coral-ink">
-                  <Flag className="size-3" /> {r.overdue} overdue
                 </span>
               ) : null}
               <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
@@ -95,7 +92,7 @@ export function MenteeCards({ rows }: { rows: MenteeCardItem[] }) {
               >
                 <ListPlus className="size-3.5" /> Assign work
               </AssignDrawer>
-              <span className="text-xs font-medium text-pine opacity-0 transition-opacity group-hover:opacity-100">Open profile</span>
+              <span aria-hidden className="text-xs font-medium text-pine group-hover:underline">Open profile</span>
             </div>
           </li>
         );

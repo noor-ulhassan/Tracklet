@@ -12,7 +12,7 @@ export function RoadmapDetails({ item }: { item: RoadmapItem }) {
     <div className="space-y-3 text-sm">
       {item.brief ? <p className="leading-relaxed whitespace-pre-line text-ink/90">{item.brief}</p> : null}
       {days || item.pace || item.deliverable ? (
-        <dl className="grid gap-2 sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {days ? (
             <div className="rounded-lg bg-muted/70 px-3 py-2">
               <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">

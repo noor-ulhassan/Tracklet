@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, CalendarDays, ClipboardCheck, Flag, Inbox, Plus, Users } from "lucide-react";
 import { AssignDrawer } from "@/features/tasks/assign-drawer";
-import { Avatar, EmptyState, Panel } from "@/components/app/bits";
+import { Avatar, EmptyState, Panel, StatLink } from "@/components/app/bits";
 import { buttonVariants } from "@/components/ui/button";
 import { addDays, formatMeetingTime, formatShortDate, timeAgo, today, weekOf } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -63,20 +63,20 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
           : "Everyone is on track. Nothing is waiting on you.";
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <section className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-72">
           <h1 className="font-heading text-[2rem] leading-tight font-semibold tracking-[-0.03em] text-ink">
-            Good to see you, {viewer.user.name.split(" ")[0]}
+            Hi {viewer.user.name.split(" ")[0]}
           </h1>
           <p className="mt-1.5 text-[0.95rem] text-muted-foreground">{sentence}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <AssignDrawer className={buttonVariants({ size: "lg", variant: queue.length > 0 ? "outline" : "default" })}>
+          <AssignDrawer className={buttonVariants({ variant: queue.length > 0 ? "outline" : "default" })}>
             <Plus /> Assign work
           </AssignDrawer>
           {queue.length > 0 ? (
-            <Link href={`/reviews?open=${queue[0].id}`} className={buttonVariants({ size: "lg" })}>
+            <Link href={`/reviews?open=${queue[0].id}`} className={buttonVariants()}>
               <ClipboardCheck /> Start reviewing
             </Link>
           ) : null}
@@ -109,31 +109,11 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         </Panel>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {[
-          { label: "Awaiting review", value: queue.length, icon: ClipboardCheck, href: "/reviews", hint: "Open the review queue", tone: queue.length ? "text-pine" : "" },
-          { label: "Needs attention", value: needsYou.length, icon: AlertTriangle, href: "/people?filter=attention", hint: "See who needs support", tone: needsYou.length ? "text-late" : "" },
-          { label: "Overdue tasks", value: overdueTotal, icon: Flag, href: "/tasks", hint: `Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}`, tone: overdueTotal ? "text-late" : "" },
-          { label: "Attendance", value: formatPercent(avgAttendance), icon: Users, href: "/attendance", hint: "Late counts, excused is left out", tone: "" },
-        ].map((c) => (
-          <Link
-            key={c.label}
-            href={c.href}
-            className="group flex min-h-40 flex-col justify-between rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-px hover:border-pine/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-pine"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-muted-foreground">{c.label}</span>
-              <span className="grid size-10 place-items-center rounded-xl bg-pine-wash text-pine">
-                <c.icon className="size-5" />
-              </span>
-            </div>
-            <p className={cn("mt-3 font-heading text-4xl font-semibold tracking-tight text-ink tabular", c.tone)}>{c.value}</p>
-            <span className="mt-3 flex items-center justify-between border-t pt-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-pine">
-              {c.hint}
-              <ArrowRight className="size-4" />
-            </span>
-          </Link>
-        ))}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Your clan at a glance">
+        <StatLink label="Awaiting review" value={queue.length} icon={ClipboardCheck} href="/reviews" hint={queue.length ? "Open the queue" : "All caught up"} tone={queue.length ? "text-pine" : undefined} />
+        <StatLink label="Needs attention" value={needsYou.length} icon={AlertTriangle} href="/people?filter=attention" hint="Behind or quiet" tone={needsYou.length ? "text-late" : undefined} />
+        <StatLink label="Overdue tasks" value={overdueTotal} icon={Flag} href="/tasks" hint={overdueTotal ? `Across ${behind.length} ${behind.length === 1 ? "mentee" : "mentees"}` : "Nobody is late"} tone={overdueTotal ? "text-late" : undefined} />
+        <StatLink label="Attendance" value={formatPercent(avgAttendance)} icon={Users} href="/attendance" hint="Average so far" />
       </section>
 
       {roster.some((r) => r.total === 0) ? (
@@ -151,7 +131,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
         </AssignDrawer>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
           <Panel
             title="Your next check-ins"
@@ -242,7 +222,6 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
               </ul>
             )}
           </Panel>
-
 
           <Panel title="Recent activity">
             {recent.length === 0 ? (

@@ -420,7 +420,7 @@ function ReviewBody({
             </div>
             <p className="pb-2 text-xs text-muted-foreground">Task is worth {item.points}.</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button type="submit" size="lg" disabled={pending} value="approve">
               {pending && decision === "approve" ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
               Mark complete

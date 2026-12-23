@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatDays, taskEstimate } from "@/lib/estimate";
 import { getRoadmaps } from "@/server/queries/roadmaps";
 import { ArrowRight, CalendarDays, CheckCircle2, Flag, Hourglass, ListTodo, MapPin } from "lucide-react";
-import { EmptyState, KIND_META, KindIcon, Panel, StatusPill, bucketTone } from "@/components/app/bits";
+import { EmptyState, KIND_META, KindIcon, Panel, StatLink, StatusPill, bucketTone } from "@/components/app/bits";
 import { buttonVariants } from "@/components/ui/button";
 import {
   addDays,
@@ -87,7 +87,7 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">
-            Keep moving forward, {user.name.split(" ")[0]}. It&apos;s {formatLongDay(todayKey)}.
+            Hi {user.name.split(" ")[0]}, it&apos;s {formatLongDay(todayKey)}.
           </p>
           <h1 className="mt-2 max-w-[26ch] text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em] text-ink sm:text-[2.4rem]">
             {headline(work, s, week)}
@@ -97,29 +97,22 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
 
       {isNew ? <Welcome clanName={clan.name} /> : null}
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Your work at a glance">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Your work at a glance">
         {cards.map((c) => (
-          <Link
+          <StatLink
             key={c.bucket}
             href={`/tasks?show=${c.bucket}`}
-            className="group flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-px hover:border-pine/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-pine"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-sm leading-snug font-medium text-muted-foreground">{c.label}</span>
-              <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", bucketTone(c.bucket))}>
-                <c.icon className="size-4" />
-              </span>
-            </div>
-            <p className={cn("mt-2 font-heading text-3xl font-semibold tracking-tight text-ink tabular", c.tone)}>{s.counts[c.bucket]}</p>
-            <span className="mt-2 flex items-center justify-between gap-2 border-t pt-2.5 text-xs font-medium text-muted-foreground transition-colors group-hover:text-pine">
-              {c.hint}
-              <ArrowRight className="size-4" />
-            </span>
-          </Link>
+            label={c.label}
+            value={s.counts[c.bucket]}
+            hint={c.hint}
+            icon={c.icon}
+            iconTone={bucketTone(c.bucket)}
+            tone={c.tone}
+          />
         ))}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
           {s.nextUp ? (
             <NextUp item={s.nextUp} logged={logCounts.get(s.nextUp.id) ?? 0} todayKey={todayKey} feedback={feedback} />
@@ -267,7 +260,7 @@ export async function MenteeHome({ viewer }: { viewer: Viewer & { clan: NonNulla
             </Panel>
           ) : null}
 
-          <Panel title="Your support, one click away" bodyClassName="space-y-2 p-4">
+          <Panel title="Go straight to" bodyClassName="space-y-2 p-4">
             {[
               s.nextUp
                 ? { href: `/assignments/${s.nextUp.id}#log`, title: "Log today's progress", hint: "Say what you did and where you got stuck." }
@@ -312,8 +305,8 @@ function WeekStrip({
 }) {
   return (
     <section aria-label="This week" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <ol className="grid min-w-[720px] grid-cols-7 overflow-hidden rounded-2xl border bg-card">
-        {week.map((day, i) => {
+      <ol className="grid min-w-[640px] grid-cols-7 overflow-hidden rounded-2xl border bg-card">
+        {week.map((day) => {
           const isToday = day === todayKey;
           const isPast = day < todayKey;
           const due = work.filter((w) => w.dueDate === day && w.bucket !== "done");
@@ -322,9 +315,8 @@ function WeekStrip({
           return (
             <li
               key={day}
-              style={{ animationDelay: `${i * 40}ms` }}
               className={cn(
-                "animate-rise relative min-h-[132px] border-r p-3 last:border-r-0",
+                "relative min-h-[132px] border-r p-3 last:border-r-0",
                 isToday && "bg-pine-wash",
                 isPast && !isToday && "bg-muted/40",
               )}
@@ -410,7 +402,7 @@ function NextUp({
           logged ? `progress logged on ${logged} ${logged === 1 ? "day" : "days"}` : "no progress logged yet",
         ]
           .filter(Boolean)
-          .join(" · ")}
+          .join(", ")}
       </p>
       {feedback?.body ? (
         <blockquote className="mt-5 max-w-[60ch] rounded-xl bg-white/10 px-4 py-3 text-sm leading-relaxed">

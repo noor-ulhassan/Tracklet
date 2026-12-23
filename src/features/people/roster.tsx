@@ -84,7 +84,7 @@ export function Roster({ rows }: { rows: RosterItem[] }) {
                 <span className="block truncate text-sm text-muted-foreground">{r.email}</span>
                 <StandingPill standing={r.standing} className="mt-1.5 xl:hidden" />
                 <span className="mt-1 hidden text-xs text-muted-foreground sm:block xl:hidden">
-                  {r.done} of {r.total} done · {r.attendance} attendance · {r.lastActive}
+                  {r.done} of {r.total} done, {r.attendance} attendance. {r.lastActive}
                 </span>
               </div>
             </div>

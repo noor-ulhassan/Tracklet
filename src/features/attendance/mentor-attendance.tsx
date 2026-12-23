@@ -79,7 +79,7 @@ export async function MentorAttendance({ viewer }: { viewer: ClanViewer }) {
                         {m.title}
                       </Link>
                       <p className="mt-0.5 text-sm text-muted-foreground tabular">
-                        {formatMeetingTime(m.startsAt)} · {m.durationMinutes} min
+                        {formatMeetingTime(m.startsAt)}, {m.durationMinutes} min
                       </p>
                       <Location value={m.location} />
                     </div>

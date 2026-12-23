@@ -31,7 +31,7 @@ function InviteRow({ invite }: { invite: PendingInvite }) {
       <div className="min-w-0">
         <p className="truncate text-sm font-medium text-ink">{invite.email}</p>
         <p className="text-xs text-muted-foreground">
-          {invite.role === "mentor" ? "Mentor" : "Mentee"} · Invited {invite.sent}
+          {invite.role === "mentor" ? "Mentor" : "Mentee"}, invited {invite.sent}
         </p>
       </div>
       <div className="flex items-center gap-2">

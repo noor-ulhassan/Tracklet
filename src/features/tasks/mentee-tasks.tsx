@@ -103,8 +103,9 @@ export async function MenteeTasks({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-ink">{w.title}</span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                         <span>{KIND_META[w.kind].label}</span>
+                        <span className="tabular">{w.bucket === "done" ? (w.pointsAwarded ?? 0) : w.points} points</span>
                         {w.bucket !== "done" && formatDays(w.estimateMinDays, w.estimateMaxDays) ? (
                           <span className="inline-flex items-center gap-1">
                             <CalendarClock className="size-3.5" aria-hidden /> {formatDays(w.estimateMinDays, w.estimateMaxDays)}
@@ -119,14 +120,11 @@ export async function MenteeTasks({
                     <StatusPill status={w.status} className="hidden sm:inline-flex" />
                     <span
                       className={cn(
-                        "hidden w-28 shrink-0 text-right text-sm tabular sm:block",
+                        "hidden w-24 shrink-0 text-right text-sm tabular sm:block",
                         w.overdue ? "font-medium text-late" : "text-muted-foreground",
                       )}
                     >
                       {w.bucket === "done" ? "Finished" : (due ?? "No due date")}
-                    </span>
-                    <span className="hidden w-16 shrink-0 text-right text-sm text-muted-foreground tabular md:block">
-                      {w.bucket === "done" ? (w.pointsAwarded ?? 0) : w.points} pts
                     </span>
                   </Link>
                   {rm ? (
@@ -134,7 +132,7 @@ export async function MenteeTasks({
                       <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-xs font-medium text-pine hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                         <ChevronDown className="size-3.5 transition-transform group-open/d:rotate-180" aria-hidden />
                         What&apos;s included
-                        <span className="font-normal text-muted-foreground">, {rm.roadmap.title} roadmap</span>
+                        <span className="font-normal text-muted-foreground">in the {rm.roadmap.title} roadmap</span>
                       </summary>
                       <div className="mt-2 rounded-xl border bg-paper/60 p-4">
                         <RoadmapDetails item={rm.item} />

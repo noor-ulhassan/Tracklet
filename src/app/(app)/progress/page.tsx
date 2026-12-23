@@ -76,7 +76,7 @@ export default async function ProgressPage() {
         <p className="mt-3 text-xs text-muted-foreground">Counts progress entries, submissions and messages on your tasks.</p>
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Completed">
           {done.length === 0 ? (
             <EmptyState title="Nothing completed yet">

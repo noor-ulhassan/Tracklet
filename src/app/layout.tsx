@@ -26,7 +26,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${onest.variable} ${bricolage.variable} h-full antialiased`}>
       <body className="min-h-full">
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-        <Toaster position="bottom-right" />
+        {/* On top, so a message never covers the save bars at the bottom of a page. */}
+        <Toaster position="top-center" />
       </body>
     </html>
   );

@@ -28,7 +28,7 @@ export async function MenteeSessions({ viewer }: { viewer: ClanViewer }) {
   return (
     <div>
       <PageHeader title="Sessions" description="When your clan meets, and how you have shown up." />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Coming up">
           {upcoming.length === 0 ? (
             <EmptyState icon={Clock} title="No sessions scheduled">
@@ -61,7 +61,7 @@ export async function MenteeSessions({ viewer }: { viewer: ClanViewer }) {
                           </span>
                         </p>
                         <p className="mt-0.5 text-sm text-muted-foreground tabular">
-                          {formatMeetingTime(m.startsAt)} · {m.durationMinutes} min
+                          {formatMeetingTime(m.startsAt)}, {m.durationMinutes} min
                         </p>
                       </div>
                       {m.location && !isUrl(m.location) ? (
