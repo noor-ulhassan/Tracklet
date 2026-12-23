@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, Play, RotateCcw, Send, Trash2 } from "lucide-react";
 import { Avatar, Panel } from "@/components/app/bits";
@@ -66,7 +65,6 @@ export function AssignmentActions(props: {
   submissionNote: string | null;
   feedback?: { body: string; author: string; when: string } | null;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const { status } = props;
 
@@ -79,8 +77,7 @@ export function AssignmentActions(props: {
           assignmentId: props.assignmentId,
           url: String(form.get("url") ?? ""),
           note: String(form.get("note") ?? ""),
-        }),
-      { onSuccess: () => router.refresh() },
+        })
     );
   }
 
@@ -116,7 +113,7 @@ export function AssignmentActions(props: {
           size="lg"
           className="w-full"
           disabled={pending}
-          onClick={() => act(() => startAssignment(props.assignmentId), { onSuccess: () => router.refresh() })}
+          onClick={() => act(() => startAssignment(props.assignmentId))}
         >
           {pending ? <Loader2 className="animate-spin" /> : <Play />}
           Start task
@@ -186,7 +183,6 @@ export function ReviewPanel(props: {
   submissionNote: string | null;
   menteeFirstName: string;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [decision, setDecision] = useState<"approve" | "changes" | null>(null);
 
@@ -201,7 +197,7 @@ export function ReviewPanel(props: {
           variant="outline"
           className="w-full"
           disabled={pending}
-          onClick={() => act(() => reopenAssignment(props.assignmentId), { onSuccess: () => router.refresh() })}
+          onClick={() => act(() => reopenAssignment(props.assignmentId))}
         >
           <RotateCcw /> Reopen
         </Button>
@@ -221,8 +217,7 @@ export function ReviewPanel(props: {
           decision,
           feedback: String(form.get("feedback") ?? ""),
           points: raw === "" ? null : Number(raw),
-        }),
-      { onSuccess: () => router.refresh() },
+        })
     );
   }
 
@@ -280,7 +275,6 @@ export function ProgressLog(props: {
   entries: { id: string; day: string; note: string; minutes: number | null }[];
   menteeFirstName: string;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [day, setDay] = useState(props.todayKey);
   const existing = props.entries.find((e) => e.day === day);
@@ -302,7 +296,6 @@ export function ProgressLog(props: {
         }),
       {
         onSuccess: () => {
-          router.refresh();
         },
       },
     );
@@ -398,7 +391,7 @@ export function ProgressLog(props: {
                   aria-label={`Delete entry for ${dayLabel(e.day)}`}
                   className="opacity-60 hover:opacity-100"
                   disabled={pending}
-                  onClick={() => act(() => deleteProgressLog(e.id), { onSuccess: () => router.refresh() })}
+                  onClick={() => act(() => deleteProgressLog(e.id))}
                 >
                   <Trash2 />
                 </Button>
@@ -484,7 +477,6 @@ export function Timeline({
 }
 
 export function CommentBox({ assignmentId, placeholder }: { assignmentId: string; placeholder: string }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [value, setValue] = useState("");
 
@@ -494,7 +486,6 @@ export function CommentBox({ assignmentId, placeholder }: { assignmentId: string
       silent: true,
       onSuccess: () => {
         setValue("");
-        router.refresh();
       },
     });
   }

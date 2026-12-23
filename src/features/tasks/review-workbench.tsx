@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   CheckCheck,
@@ -78,7 +77,6 @@ export function ReviewWorkbench({
   sentBack: WorkbenchItem[];
   reviewed: WorkbenchItem[];
 }) {
-  const router = useRouter();
   const [tab, setTab] = useState<Tab>("waiting");
   const [query, setQuery] = useState("");
   const [lateOnly, setLateOnly] = useState(false);
@@ -111,7 +109,6 @@ export function ReviewWorkbench({
     const nextItem = rest[Math.min(openIndex, rest.length - 1)] ?? null;
     setDone((prev) => new Set(prev).add(id));
     setOpenId(nextItem?.id ?? null);
-    router.refresh();
   }
 
   const tabs: { id: Tab; label: string; count: number }[] = [

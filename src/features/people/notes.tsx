@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -30,7 +29,6 @@ export function PrivateNotes({
   firstName: string;
   notes: NoteItem[];
 }) {
-  const router = useRouter();
   const [body, setBody] = useState("");
   const [saving, save] = useAction();
   const [deleting, remove] = useAction();
@@ -57,7 +55,6 @@ export function PrivateNotes({
             save(() => addMenteeNote({ clanId, menteeId, body }), {
               onSuccess: () => {
                 setBody("");
-                router.refresh();
               },
             })
           }
@@ -84,7 +81,7 @@ export function PrivateNotes({
                   size="icon-sm"
                   disabled={deleting}
                   aria-label="Delete note"
-                  onClick={() => remove(() => deleteMenteeNote(n.id), { onSuccess: () => router.refresh() })}
+                  onClick={() => remove(() => deleteMenteeNote(n.id))}
                 >
                   <Trash2 />
                 </Button>

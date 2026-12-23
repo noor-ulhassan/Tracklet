@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -19,7 +18,6 @@ import { useAction } from "@/lib/use-action";
 import { deleteAnnouncement, setAnnouncementPinned } from "@/server/actions/community";
 
 export function PostMenu({ id, title, pinned }: { id: string; title: string; pinned: boolean }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [confirming, setConfirming] = useState(false);
 
@@ -33,7 +31,7 @@ export function PostMenu({ id, title, pinned }: { id: string; title: string; pin
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem
-            onSelect={() => act(() => setAnnouncementPinned({ id, pinned: !pinned }), { onSuccess: () => router.refresh() })}
+            onSelect={() => act(() => setAnnouncementPinned({ id, pinned: !pinned }))}
           >
             {pinned ? <PinOff /> : <Pin />}
             {pinned ? "Unpin" : "Pin to top"}
@@ -56,7 +54,7 @@ export function PostMenu({ id, title, pinned }: { id: string; title: string; pin
             <AlertDialogCancel>Keep it</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              onClick={() => act(() => deleteAnnouncement(id), { onSuccess: () => router.refresh() })}
+              onClick={() => act(() => deleteAnnouncement(id))}
             >
               Delete announcement
             </AlertDialogAction>

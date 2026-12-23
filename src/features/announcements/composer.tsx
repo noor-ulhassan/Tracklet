@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -35,7 +34,6 @@ function ComposerForm({
   isAdmin: boolean;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -47,7 +45,6 @@ function ComposerForm({
     act(() => postAnnouncement({ clanId: audience === "all" ? null : clanId, title, body, pinned }), {
       onSuccess: () => {
         onClose();
-        router.refresh();
       },
     });
   }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { KIND_META } from "@/components/app/bits";
@@ -109,7 +108,6 @@ function StepForm({
   onSaved?: (item: RoadmapItem) => void;
   onUseHere?: (item: RoadmapItem) => void;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [title, setTitle] = useState(item?.title ?? "");
   const [sectionName, setSectionName] = useState(item?.section ?? section ?? sections[0] ?? "");
@@ -188,7 +186,6 @@ function StepForm({
         onSuccess: (saved) => {
           onSaved?.({ ...values, id: saved.id });
           onDone();
-          router.refresh();
         },
       },
     );
@@ -348,7 +345,6 @@ function StepForm({
 
 /** Delete a roadmap step after a confirmation. */
 export function DeleteRoadmapStep({ roadmapId, item, className }: { roadmapId: string; item: RoadmapItem; className?: string }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, act] = useAction();
   return (
@@ -374,7 +370,6 @@ export function DeleteRoadmapStep({ roadmapId, item, className }: { roadmapId: s
                 act(() => deleteRoadmapStep(roadmapId, item.id), {
                   onSuccess: () => {
                     setOpen(false);
-                    router.refresh();
                   },
                 });
               }}

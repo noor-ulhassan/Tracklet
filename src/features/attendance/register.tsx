@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { Avatar } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,6 @@ function toMap(people: RegisterPerson[]): EntryMap {
 }
 
 export function Register({ meetingId, people }: { meetingId: string; people: RegisterPerson[] }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [saved, setSaved] = useState<EntryMap>(() => toMap(people));
   const [entries, setEntries] = useState<EntryMap>(() => toMap(people));
@@ -79,7 +77,6 @@ export function Register({ meetingId, people }: { meetingId: string; people: Reg
       {
         onSuccess: () => {
           setSaved(entries);
-          router.refresh();
         },
       },
     );

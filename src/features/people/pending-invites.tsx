@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/lib/use-action";
 import { revokeInvite } from "@/server/actions/members";
@@ -26,7 +25,6 @@ export function PendingInviteList({ invites }: { invites: PendingInvite[] }) {
 }
 
 function InviteRow({ invite }: { invite: PendingInvite }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
@@ -42,7 +40,7 @@ function InviteRow({ invite }: { invite: PendingInvite }) {
           variant="ghost"
           size="sm"
           disabled={pending}
-          onClick={() => act(() => revokeInvite(invite.id), { onSuccess: () => router.refresh() })}
+          onClick={() => act(() => revokeInvite(invite.id))}
         >
           Remove
         </Button>

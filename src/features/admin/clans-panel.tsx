@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { EmptyState, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -90,7 +89,6 @@ export function ClansPanel({ clans }: { clans: ClanRow[] }) {
 }
 
 function ClanTableRow({ clan, onEdit }: { clan: ClanRow; onEdit: () => void }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   return (
     <TableRow className={clan.archived ? "text-muted-foreground" : undefined}>
@@ -119,9 +117,7 @@ function ClanTableRow({ clan, onEdit }: { clan: ClanRow; onEdit: () => void }) {
             {clan.archived ? null : <DropdownMenuItem onSelect={onEdit}>Edit details</DropdownMenuItem>}
             <DropdownMenuItem
               onSelect={() =>
-                act(() => setClanArchived({ clanId: clan.id, archived: !clan.archived }), {
-                  onSuccess: () => router.refresh(),
-                })
+                act(() => setClanArchived({ clanId: clan.id, archived: !clan.archived }))
               }
             >
               {clan.archived ? "Restore" : "Archive"}
@@ -144,7 +140,6 @@ function ClanDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [name, setName] = useState(clan?.name ?? "");
   const [track, setTrack] = useState(clan?.track ?? "");
@@ -160,7 +155,6 @@ function ClanDialog({
         setTrack("");
         setDescription("");
       }
-      router.refresh();
     };
     if (mode === "edit" && clan) {
       act(() => updateClan({ clanId: clan.id, name, track, description }), { onSuccess: done });

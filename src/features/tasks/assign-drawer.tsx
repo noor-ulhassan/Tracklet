@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Roadmap } from "@/data/roadmaps";
@@ -44,7 +43,6 @@ export function AssignDrawer({
   menteeName?: string;
   startOn?: "roadmap" | "own";
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"roadmap" | "own">(startOn);
   const [data, setData] = useState<Data | null>(null);
@@ -68,7 +66,6 @@ export function AssignDrawer({
 
   function done() {
     setOpen(false);
-    router.refresh();
   }
 
   const tabClass = (on: boolean) =>

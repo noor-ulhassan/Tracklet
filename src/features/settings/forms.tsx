@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +25,6 @@ export function ProfileForm({
 }: {
   initial: { name: string; email: string; headline: string; github: string; linkedin: string; phone: string; city: string };
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -42,8 +40,7 @@ export function ProfileForm({
           linkedin: get("linkedin"),
           phone: get("phone"),
           city: get("city"),
-        }),
-      { onSuccess: () => router.refresh() },
+        })
     );
   }
 

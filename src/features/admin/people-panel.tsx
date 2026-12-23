@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { MoreHorizontal, Search } from "lucide-react";
 import { Avatar, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -21,7 +20,6 @@ export type WorkspaceUser = {
 };
 
 export function PeoplePanel({ users, viewerId }: { users: WorkspaceUser[]; viewerId: string }) {
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [pending, act] = useAction();
   const reset = useResetLink();
@@ -89,9 +87,7 @@ export function PeoplePanel({ users, viewerId }: { users: WorkspaceUser[]; viewe
                   {u.id === viewerId ? null : (
                     <DropdownMenuItem
                       onSelect={() =>
-                        act(() => setWorkspaceRole({ userId: u.id, role: u.isAdmin ? "member" : "admin" }), {
-                          onSuccess: () => router.refresh(),
-                        })
+                        act(() => setWorkspaceRole({ userId: u.id, role: u.isAdmin ? "member" : "admin" }))
                       }
                     >
                       {u.isAdmin ? "Remove admin" : "Make admin"}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import {
   AlertDialog,
@@ -32,7 +31,6 @@ export function MemberMenu({
   canChangeRole?: boolean;
   canRemove?: boolean;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [confirming, setConfirming] = useState(false);
   const nextRole = role === "mentee" ? "mentor" : "mentee";
@@ -51,7 +49,7 @@ export function MemberMenu({
           {canChangeRole ? (
             <DropdownMenuItem
               onSelect={() =>
-                act(() => changeMemberRole({ membershipId, role: nextRole }), { onSuccess: () => router.refresh() })
+                act(() => changeMemberRole({ membershipId, role: nextRole }))
               }
             >
               {role === "mentee" ? "Make mentor" : "Make mentee"}
@@ -75,7 +73,7 @@ export function MemberMenu({
             <AlertDialogCancel>Keep in clan</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              onClick={() => act(() => removeMember(membershipId), { onSuccess: () => router.refresh() })}
+              onClick={() => act(() => removeMember(membershipId))}
             >
               Remove from clan
             </AlertDialogAction>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +22,6 @@ import { CopyLinkButton } from "./copy-link";
 type Role = "mentee" | "mentor";
 
 export function AddPeopleDialog({ clanId, variant = "default" }: { clanId: string; variant?: "default" | "outline" }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [emails, setEmails] = useState("");
   const [role, setRole] = useState<Role>("mentee");
@@ -41,7 +39,6 @@ export function AddPeopleDialog({ clanId, variant = "default" }: { clanId: strin
       silent: true,
       onSuccess: (data) => {
         setOutcome(data);
-        router.refresh();
       },
     });
   }

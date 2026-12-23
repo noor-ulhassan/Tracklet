@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -73,7 +72,6 @@ function MeetingFields({
   zone: string;
   onDone: () => void;
 }) {
-  const router = useRouter();
   const [pending, act] = useAction();
   const [title, setTitle] = useState(meeting?.title ?? "");
   const [startsAt, setStartsAt] = useState(meeting?.startsAt ?? "");
@@ -89,7 +87,6 @@ function MeetingFields({
     act(() => (meeting ? updateMeeting({ ...input, meetingId: meeting.id }) : createMeeting({ ...input, clanId })), {
       onSuccess: () => {
         onDone();
-        router.refresh();
       },
     });
   }
