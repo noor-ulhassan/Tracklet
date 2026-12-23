@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Roadmap } from "@/data/roadmaps";
 import { cn } from "@/lib/utils";
@@ -48,23 +49,26 @@ export function AssignDrawer({
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
+  const loadedAt = useRef(0);
+
+  /** Starts as soon as someone reaches for the button, so the drawer opens ready. */
+  function prepare() {
+    if (Date.now() - loadedAt.current < 20_000) return;
+    loadedAt.current = Date.now();
+    setFailed(false);
+    void (startOn === "roadmap" ? import("./roadmap-picker") : import("./task-form")).catch(() => null);
     fetch("/api/assign-data")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: Data) => {
-        if (!live) return;
-        setData(d);
-        setFailed(false);
-      })
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, [open]);
+      .then((d: Data) => setData(d))
+      .catch(() => {
+        loadedAt.current = 0;
+        setFailed(true);
+      });
+  }
 
   function done() {
+    // What each mentee has just changed, so load it again next time.
+    loadedAt.current = 0;
     setOpen(false);
   }
 
@@ -76,7 +80,16 @@ export function AssignDrawer({
 
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={className}
+        onPointerEnter={prepare}
+        onFocus={prepare}
+        onClick={() => {
+          prepare();
+          setOpen(true);
+        }}
+      >
         {children}
       </button>
     <Sheet open={open} onOpenChange={setOpen}>
@@ -96,8 +109,13 @@ export function AssignDrawer({
               Write your own
             </button>
           </div>
-          {failed ? (
-            <p className="rounded-xl bg-coral px-4 py-3 text-sm text-coral-ink">Couldn&apos;t load the clan. Close this and try again.</p>
+          {failed && !data ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-coral px-4 py-3 text-sm text-coral-ink" role="alert">
+              Couldn&apos;t load your clan. Check your connection.
+              <Button type="button" variant="outline" size="sm" onClick={prepare}>
+                Try again
+              </Button>
+            </div>
           ) : !data ? (
             <div className="grid place-items-center py-16 text-muted-foreground" role="status">
               <Loader2 className="size-5 animate-spin" />

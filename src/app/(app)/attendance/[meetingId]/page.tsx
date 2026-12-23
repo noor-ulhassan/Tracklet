@@ -4,7 +4,7 @@ import { MeetingRegisterPage } from "@/features/attendance/register-page";
 import { getMeetingRegister } from "@/server/queries/mentor";
 import { requireMentorPage } from "@/server/session";
 
-export const metadata: Metadata = { title: "Register" };
+export const metadata: Metadata = { title: "Attendance" };
 
 export default async function MeetingPage({ params }: PageProps<"/attendance/[meetingId]">) {
   const { meetingId } = await params;

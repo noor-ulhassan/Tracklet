@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Route } from "lucide-react";
+import { ClipboardCheck, Plus } from "lucide-react";
 import { AssignDrawer } from "@/features/tasks/assign-drawer";
 import { buttonVariants } from "@/components/ui/button";
 import { getRoadmaps } from "@/server/queries/roadmaps";
@@ -139,11 +139,13 @@ export async function MenteeRecord({
         <div className="flex flex-wrap items-center gap-2">
           {isMentee ? (
             <>
-              <AssignDrawer menteeId={person.id} menteeName={person.name} className={buttonVariants({ variant: "outline" })}>
-                <Route /> Assign from a roadmap
-              </AssignDrawer>
-              <AssignDrawer menteeId={person.id} menteeName={person.name} startOn="own" className={buttonVariants()}>
-                <Plus /> Assign a task
+              {s.counts.waiting > 0 ? (
+                <Link href={`/reviews?open=${work.find((w) => w.bucket === "waiting")?.id}`} className={buttonVariants({ variant: "outline" })}>
+                  <ClipboardCheck /> Review work
+                </Link>
+              ) : null}
+              <AssignDrawer menteeId={person.id} menteeName={person.name} className={buttonVariants()}>
+                <Plus /> Assign work
               </AssignDrawer>
             </>
           ) : null}
@@ -198,7 +200,7 @@ export async function MenteeRecord({
                               <p className="truncate text-sm font-medium text-ink">{w.title}</p>
                               <span className={cn("mt-1 inline-flex h-5 items-center rounded-full px-2 text-xs font-medium", tone)}>{why}</span>
                             </div>
-                            <Link href={action === "Review" ? "/reviews" : `/assignments/${w.id}`} className={buttonVariants({ size: "sm", variant: action === "Review" ? "default" : "outline" })}>
+                            <Link href={action === "Review" ? `/reviews?open=${w.id}` : `/assignments/${w.id}`} className={buttonVariants({ size: "sm", variant: action === "Review" ? "default" : "outline" })}>
                               {action}
                             </Link>
                           </li>

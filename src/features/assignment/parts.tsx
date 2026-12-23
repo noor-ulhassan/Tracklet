@@ -67,6 +67,7 @@ export function AssignmentActions(props: {
   feedback?: { body: string; author: string; when: string } | null;
 }) {
   const [pending, act] = useAction();
+  const [finished, setFinished] = useState(false);
   const { status } = props;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -106,10 +107,10 @@ export function AssignmentActions(props: {
     );
   }
 
-  if (status === "todo") {
+  if (status === "todo" && !finished) {
     return (
-      <Panel bodyClassName="space-y-4 p-5">
-        <p className="text-sm text-muted-foreground">Starting tells your mentors you&apos;re on it. You can log progress each day after that.</p>
+      <Panel bodyClassName="space-y-3 p-5">
+        <p className="text-sm text-muted-foreground">Let your mentors know you&apos;re on it. Logging your progress starts it too.</p>
         <Button
           size="lg"
           className="w-full"
@@ -118,6 +119,9 @@ export function AssignmentActions(props: {
         >
           {pending ? <Loader2 className="animate-spin" /> : <Play />}
           Start task
+        </Button>
+        <Button variant="ghost" className="w-full" disabled={pending} onClick={() => setFinished(true)}>
+          Already finished? Send it for review
         </Button>
       </Panel>
     );
@@ -287,8 +291,7 @@ export function ProgressLog(props: {
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formEl = e.currentTarget;
-    const form = new FormData(formEl);
+    const form = new FormData(e.currentTarget);
     const raw = String(form.get("minutes") ?? "");
     act(
       () =>
@@ -298,10 +301,6 @@ export function ProgressLog(props: {
           note: String(form.get("note") ?? ""),
           minutes: raw === "" ? null : Number(raw),
         }),
-      {
-        onSuccess: () => {
-        },
-      },
     );
   }
 

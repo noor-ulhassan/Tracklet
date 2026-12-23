@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { getClanAttendanceRate, getMenteeRoster, getRecentActivity, getReviewQueue, getTaskBoard } from "@/server/queries/mentor";
 import { getUpcomingMeetings } from "@/server/queries/shared";
 import { formatPercent, standingOf } from "@/server/queries/stats";
+import { canTakeAttendance } from "@/features/attendance/status";
 import type { Viewer } from "@/server/session";
 import type { ActivityKind } from "@/db/schema";
 
@@ -71,12 +72,14 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
           <p className="mt-1.5 text-[0.95rem] text-muted-foreground">{sentence}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <AssignDrawer className={buttonVariants({ size: "lg", variant: "outline" })}>
-            <Plus /> Assign task
+          <AssignDrawer className={buttonVariants({ size: "lg", variant: queue.length > 0 ? "outline" : "default" })}>
+            <Plus /> Assign work
           </AssignDrawer>
-          <Link href="/reviews" className={buttonVariants({ size: "lg" })}>
-            <ClipboardCheck /> Review submissions
-          </Link>
+          {queue.length > 0 ? (
+            <Link href={`/reviews?open=${queue[0].id}`} className={buttonVariants({ size: "lg" })}>
+              <ClipboardCheck /> Start reviewing
+            </Link>
+          ) : null}
         </div>
       </section>
 
@@ -231,7 +234,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
                         {r.menteeName}, sent {r.submittedAt ? timeAgo(r.submittedAt) : "recently"}
                       </p>
                     </div>
-                    <Link href="/reviews" className={buttonVariants({ size: "sm" })}>
+                    <Link href={`/reviews?open=${r.id}`} className={buttonVariants({ size: "sm" })}>
                       Review
                     </Link>
                   </li>
@@ -303,7 +306,7 @@ export async function MentorHome({ viewer }: { viewer: Viewer & { clan: NonNulla
                       <CalendarDays className="size-3.5" /> {formatMeetingTime(m.startsAt)}
                     </p>
                     <Link href={`/attendance/${m.id}`} className="inline-block pt-1 text-sm font-medium text-pine hover:underline">
-                      Take register
+                      {canTakeAttendance(m.startsAt) ? "Take attendance" : "Open session"}
                     </Link>
                   </li>
                 ))}

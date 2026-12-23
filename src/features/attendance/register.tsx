@@ -99,7 +99,7 @@ export function Register({ meetingId, people }: { meetingId: string; people: Reg
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b px-4 py-3 sm:px-5">
-        <ul className="flex flex-wrap items-center gap-1.5" aria-label="Register so far">
+        <ul className="flex flex-wrap items-center gap-1.5" aria-label="Marked so far">
           {ATTENDANCE_ORDER.map((s) => (
             <li
               key={s}

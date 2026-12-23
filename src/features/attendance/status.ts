@@ -35,6 +35,11 @@ export function isUrl(value: string | null | undefined) {
   return Boolean(value && /^https?:\/\/\S+$/i.test(value));
 }
 
+/** From an hour before it starts, a session's main action is marking who came. */
+export function canTakeAttendance(startsAt: Date) {
+  return startsAt.getTime() - Date.now() < 60 * 60_000;
+}
+
 /** Link that adds a session to Google Calendar. Works for anyone, no account details needed. */
 export function calendarUrl(m: { title: string; startsAt: Date; durationMinutes: number; location: string | null; agenda: string | null }) {
   const fmt = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");

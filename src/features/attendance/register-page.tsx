@@ -61,7 +61,7 @@ export function MeetingRegisterPage({ data }: { data: RegisterData }) {
       />
 
       <div className="space-y-6">
-        <Panel title="Register">
+        <Panel title="Who came">
           {people.length === 0 ? (
             <EmptyState icon={Users} title="No mentees in this clan yet">
               Invite mentees from the Mentees page. They will be listed here to mark.

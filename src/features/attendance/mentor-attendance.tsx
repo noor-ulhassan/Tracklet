@@ -8,7 +8,7 @@ import { getClanAttendanceRate, getMeetingsWithTally, type MeetingRow } from "@/
 import { formatPercent } from "@/server/queries/stats";
 import type { Viewer } from "@/server/session";
 import { MeetingDialog } from "./meeting-form";
-import { ATTENDANCE_LABEL, ATTENDANCE_ORDER, ATTENDANCE_TONE, isUrl, zoneHint } from "./status";
+import { ATTENDANCE_LABEL, ATTENDANCE_ORDER, ATTENDANCE_TONE, canTakeAttendance, isUrl, zoneHint } from "./status";
 
 type ClanViewer = Viewer & { clan: NonNullable<Viewer["clan"]> };
 
@@ -47,14 +47,14 @@ export async function MentorAttendance({ viewer }: { viewer: ClanViewer }) {
     <div>
       <PageHeader
         title="Attendance"
-        description="Schedule sessions and take the register while the clan is still in the room."
+        description="Schedule sessions and mark who came."
         actions={meetings.length > 0 ? schedule : null}
       />
 
       {meetings.length === 0 ? (
         <Panel>
           <EmptyState icon={CalendarDays} title="No sessions yet" action={schedule}>
-            Schedule your first session. It shows up here with its register, and your mentees see it right away.
+            Schedule your first session. Your mentees see it right away, and you mark who came here.
           </EmptyState>
         </Panel>
       ) : (
@@ -63,9 +63,9 @@ export async function MentorAttendance({ viewer }: { viewer: ClanViewer }) {
             <Stat label="Sessions held" value={held.length} />
             <Stat label="Average attendance" value={formatPercent(rate)} hint="Late counts, excused is left out" />
             <Stat
-              label="Registers to take"
+              label="Not marked yet"
               value={toTake}
-              hint={toTake === 0 ? "All caught up" : "Sessions without marks"}
+              hint={toTake === 0 ? "All caught up" : "Sessions with nobody marked"}
             />
           </Panel>
 
@@ -83,8 +83,11 @@ export async function MentorAttendance({ viewer }: { viewer: ClanViewer }) {
                       </p>
                       <Location value={m.location} />
                     </div>
-                    <Link href={`/attendance/${m.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                      Take register
+                    <Link
+                      href={`/attendance/${m.id}`}
+                      className={buttonVariants({ variant: canTakeAttendance(m.startsAt) ? "default" : "outline", size: "sm" })}
+                    >
+                      {canTakeAttendance(m.startsAt) ? "Take attendance" : "Open"}
                     </Link>
                   </li>
                 ))}
@@ -138,7 +141,7 @@ function PastRow({ m }: { m: MeetingRow }) {
         </span>
         {m.marked === 0 ? (
           <span className="inline-flex h-6 items-center rounded-full bg-coral px-2.5 text-xs font-medium text-coral-ink">
-            Register not taken
+            Not marked yet
           </span>
         ) : (
           <span className="flex flex-wrap gap-1.5">

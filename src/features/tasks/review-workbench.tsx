@@ -75,7 +75,9 @@ export function ReviewWorkbench({
   waiting,
   sentBack,
   reviewed,
+  startOpen,
 }: {
+  startOpen?: string;
   waiting: WorkbenchItem[];
   sentBack: WorkbenchItem[];
   reviewed: WorkbenchItem[];
@@ -83,7 +85,7 @@ export function ReviewWorkbench({
   const [tab, setTab] = useState<Tab>("waiting");
   const [query, setQuery] = useState("");
   const [lateOnly, setLateOnly] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(startOpen ?? null);
   // Hides work the moment it is reviewed, before the refreshed list arrives.
   const [done, setDone] = useState<Set<string>>(() => new Set());
 
@@ -106,6 +108,12 @@ export function ReviewWorkbench({
 
   const openIndex = openId ? queue.findIndex((i) => i.id === openId) : -1;
   const openItem = openIndex >= 0 ? queue[openIndex] : null;
+
+  function close() {
+    setOpenId(null);
+    // Forget the link that opened this, so a reload shows the list.
+    if (window.location.search) window.history.replaceState(null, "", "/reviews");
+  }
 
   function afterReview(id: string) {
     const rest = queue.filter((i) => i.id !== id);
@@ -251,7 +259,7 @@ export function ReviewWorkbench({
         )}
       </Panel>
 
-      <Sheet open={!!openItem} onOpenChange={(o) => !o && setOpenId(null)}>
+      <Sheet open={!!openItem} onOpenChange={(o) => !o && close()}>
         <SheetContent side="right" className="gap-0 overflow-y-auto bg-paper data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
           {openItem ? (
             <ReviewBody

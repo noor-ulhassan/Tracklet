@@ -34,11 +34,13 @@ function toItem(it: ReviewBoardItem, now: Date): WorkbenchItem {
   };
 }
 
-export async function ReviewQueue({ clanId }: { clanId: string }) {
+/** `openId` opens that submission straight away, for links from the home page and profiles. */
+export async function ReviewQueue({ clanId, openId }: { clanId: string; openId?: string }) {
   const board = await getReviewBoard(clanId);
   const now = new Date();
   return (
     <ReviewWorkbench
+      startOpen={openId}
       waiting={board.waiting.map((i) => toItem(i, now))}
       sentBack={board.sentBack.map((i) => toItem(i, now))}
       reviewed={board.reviewed.map((i) => toItem(i, now))}
