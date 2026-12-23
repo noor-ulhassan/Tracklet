@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { navigate } from "@/components/app/nav-progress";
+import { nextFromAddress, openApp } from "./after-login";
 
 function Field({ id, label, hint, children }: { id: string; label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -40,7 +41,7 @@ function Submit({ pending, children }: { pending: boolean; children: ReactNode }
   );
 }
 
-function GoogleButton({ next }: { next: string }) {
+function GoogleButton({ next }: { next?: string }) {
   const [pending, setPending] = useState(false);
   return (
     <>
@@ -52,7 +53,7 @@ function GoogleButton({ next }: { next: string }) {
         disabled={pending}
         onClick={async () => {
           setPending(true);
-          await authClient.signIn.social({ provider: "google", callbackURL: next });
+          await authClient.signIn.social({ provider: "google", callbackURL: next ?? nextFromAddress() });
         }}
       >
         <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
@@ -70,8 +71,7 @@ function GoogleButton({ next }: { next: string }) {
   );
 }
 
-export function LoginForm({ next, google }: { next: string; google: boolean }) {
-  const router = useRouter();
+export function LoginForm({ google }: { google: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -88,14 +88,13 @@ export function LoginForm({ next, google }: { next: string; google: boolean }) {
         setError(error.status === 401 ? "That email and password don't match." : (error.message ?? "Couldn't sign in."));
         return;
       }
-      navigate(router, next);
-      router.refresh();
+      openApp(nextFromAddress());
     });
   }
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      {google ? <GoogleButton next={next} /> : null}
+      {google ? <GoogleButton /> : null}
       <Field id="email" label="Email">
         <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
       </Field>
@@ -121,11 +120,11 @@ export function SignupForm({
   google,
   lockedEmail,
 }: {
-  next: string;
+  /** Defaults to "?next=" in the address, then home. */
+  next?: string;
   google: boolean;
   lockedEmail?: string;
 }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -147,8 +146,7 @@ export function SignupForm({
         );
         return;
       }
-      navigate(router, next);
-      router.refresh();
+      openApp(next ?? nextFromAddress());
     });
   }
 
