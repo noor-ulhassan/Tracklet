@@ -62,7 +62,7 @@ export async function joinClan(clanId: string, userId: string, role: ClanRole) {
     mentors.map((m) => m.userId).filter((id) => id !== userId),
     {
       title: `${joiner?.name ?? "Someone"} joined ${joinedClan?.name ?? "your clan"}`,
-      body: role === "mentor" ? "Added as a mentor." : "Their task queue is ready.",
+      body: role === "mentor" ? "Added as a mentor." : "They have the clan's open tasks.",
       href: `/people/${userId}`,
     },
   );

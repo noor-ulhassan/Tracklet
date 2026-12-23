@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ActivityKind, AssignmentStatus } from "@/db/schema";
 import { formatDay, timeAgo } from "@/lib/dates";
 import { useAction } from "@/lib/use-action";
+import { decisionFrom } from "@/lib/decision";
 import { cn } from "@/lib/utils";
 import {
   addComment,
@@ -207,7 +208,8 @@ export function ReviewPanel(props: {
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!decision) return;
+    const decision = decisionFrom(e);
+    setDecision(decision);
     const form = new FormData(e.currentTarget);
     const raw = String(form.get("points") ?? "");
     act(
@@ -236,7 +238,7 @@ export function ReviewPanel(props: {
         <Callout tone="coral">You asked for changes. Waiting for {props.menteeFirstName} to send it again.</Callout>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {props.menteeFirstName} hasn&apos;t sent this for review. For a video or reading you can still mark it complete.
+          {props.menteeFirstName} hasn&apos;t sent this for review yet. If you&apos;ve seen the work, you can still mark it complete.
         </p>
       )}
       <form onSubmit={onSubmit} className="space-y-4">
@@ -249,14 +251,16 @@ export function ReviewPanel(props: {
           <Input id="points" name="points" type="number" min={0} max={1000} defaultValue={props.defaultPoints} className="w-28" />
         </div>
         <div className="grid gap-2">
-          <Button type="submit" size="lg" disabled={pending} onClick={() => setDecision("approve")}>
+          <Button type="submit" size="lg" disabled={pending} value="approve">
             {pending && decision === "approve" ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
             Mark complete
           </Button>
-          <Button type="submit" size="lg" variant="outline" disabled={pending} onClick={() => setDecision("changes")}>
-            {pending && decision === "changes" ? <Loader2 className="animate-spin" /> : <RotateCcw />}
-            Ask for changes
-          </Button>
+          {waiting ? (
+            <Button type="submit" size="lg" variant="outline" disabled={pending} value="changes">
+              {pending && decision === "changes" ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+              Ask for changes
+            </Button>
+          ) : null}
         </div>
       </form>
     </Panel>

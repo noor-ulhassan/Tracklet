@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { useAction } from "@/lib/use-action";
 import { deleteMeeting } from "@/server/actions/meetings";
 import { MeetingDialog, type MeetingDraft } from "./meeting-form";
-import { navigate } from "@/components/app/nav-progress";
+import { leaveDeleted } from "@/components/app/nav-progress";
 
 export function MeetingActions({ clanId, meeting, zone }: { clanId: string; meeting: MeetingDraft; zone: string }) {
   const router = useRouter();
@@ -52,7 +52,7 @@ export function MeetingActions({ clanId, meeting, zone }: { clanId: string; meet
             <AlertDialogAction
               variant="destructive"
               disabled={pending}
-              onClick={() => act(() => deleteMeeting(meeting.id), { onSuccess: () => navigate(router, "/attendance") })}
+              onClick={() => act(() => deleteMeeting(meeting.id), { onSuccess: () => leaveDeleted(router, "/attendance") })}
             >
               Delete session
             </AlertDialogAction>

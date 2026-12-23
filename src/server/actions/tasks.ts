@@ -55,12 +55,17 @@ async function targetMentees(clanId: string, audience: "clan" | "selected", pick
   return chosen;
 }
 
-/** Gives each task to every mentee who doesn't have it yet, tells them, and returns the ids of tasks that reached someone new. */
-async function assignAndNotify(tasks: { id: string; title: string }[], menteeIds: string[]) {
+/**
+ * Gives each task to every mentee who doesn't have it yet, tells them, and returns the ids of
+ * tasks that reached someone new. `except` leaves out mentees who have the same work already.
+ */
+async function assignAndNotify(tasks: { id: string; title: string; except?: Set<string> }[], menteeIds: string[]) {
   if (menteeIds.length === 0 || tasks.length === 0) return new Set<string>();
+  const rows = tasks.flatMap((t) => menteeIds.filter((id) => !t.except?.has(id)).map((menteeId) => ({ taskId: t.id, menteeId })));
+  if (rows.length === 0) return new Set<string>();
   const created = await db
     .insert(assignment)
-    .values(tasks.flatMap((t) => menteeIds.map((menteeId) => ({ taskId: t.id, menteeId }))))
+    .values(rows)
     .onConflictDoNothing()
     .returning({ id: assignment.id, taskId: assignment.taskId, menteeId: assignment.menteeId });
 
@@ -151,7 +156,7 @@ export async function deleteTask(taskId: string) {
     await assertClanRole(existing.clanId, ["mentor"]);
     await db.delete(task).where(eq(task.id, existing.id));
     return null;
-  }, "Task deleted");
+  }, "Task deleted", { stay: false });
 }
 
 const roadmapInput = z.object({
@@ -249,8 +254,18 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
         createdAt: new Date(startedAt + fresh.length),
       });
     }
-    const inserted = fresh.length ? await db.insert(task).values(fresh).returning({ id: task.id, title: task.title }) : [];
-    const reached = await assignAndNotify([...inserted, ...reused], targets);
+    const inserted = fresh.length ? await db.insert(task).values(fresh).returning({ id: task.id, title: task.title, ref: task.roadmapItem }) : [];
+    // A mentee who was given a step on their own doesn't get it again when the whole clan does.
+    const held = new Map<string | null, Set<string>>();
+    if (data.audience === "clan" && selectedByRef.size) {
+      const rows = await db
+        .select({ ref: task.roadmapItem, menteeId: assignment.menteeId })
+        .from(assignment)
+        .innerJoin(task, eq(task.id, assignment.taskId))
+        .where(inArray(assignment.taskId, [...selectedByRef.values()]));
+      for (const r of rows) held.set(r.ref, (held.get(r.ref) ?? new Set()).add(r.menteeId));
+    }
+    const reached = await assignAndNotify([...inserted.map((t) => ({ ...t, except: held.get(t.ref) })), ...reused], targets);
     const created = inserted.length + reused.filter((t) => reached.has(t.id)).length;
     if (created === 0) throw new UserError("Everyone you picked already has those tasks.");
     return { created, skipped: picked.length - created };

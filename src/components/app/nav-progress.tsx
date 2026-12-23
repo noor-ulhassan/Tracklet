@@ -16,6 +16,12 @@ export function navigate(router: { push: (href: string) => void }, href: string)
   router.push(href);
 }
 
+/** Leaves a page that was just deleted, and reloads what the lists show. */
+export function leaveDeleted(router: { push: (href: string) => void; refresh: () => void }, href: string) {
+  navigate(router, href);
+  router.refresh();
+}
+
 /** Thin bar across the top that shows a page is loading after you click a link. */
 function Bar() {
   const pathname = usePathname();

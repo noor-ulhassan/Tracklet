@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/server/action-utils";
@@ -19,7 +20,15 @@ export function useAction() {
     opts: { onSuccess?: (data: T) => void; silent?: boolean; success?: string } = {},
   ) {
     startTransition(async () => {
-      const result = await call();
+      let result: ActionResult<T>;
+      try {
+        result = await call();
+      } catch (error) {
+        unstable_rethrow(error);
+        // The request never got an answer. Keep the page, and what was typed, as it is.
+        toast.error("Couldn't reach Tracklet. Check your connection and try again.");
+        return;
+      }
       if (result.ok) {
         if (!opts.silent && (opts.success ?? result.message)) toast.success(opts.success ?? result.message);
         opts.onSuccess?.(result.data);

@@ -406,7 +406,7 @@ function NotificationList({ items: loaded }: { items: Promise<Notice[]> }) {
     if (!next && unread > 0) {
       startReading(async () => {
         markRead(new Date().toISOString());
-        await markNotificationsRead();
+        await markNotificationsRead().catch(() => null);
       });
     }
   }

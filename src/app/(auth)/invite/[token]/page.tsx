@@ -6,7 +6,7 @@ import { clan, invite, membership, user } from "@/db/schema";
 import { googleEnabled } from "@/lib/safe-next";
 import { getCurrentUser } from "@/server/session";
 import { SignupForm } from "../../forms";
-import { JoinButton } from "./join-button";
+import { JoinButton, SignOutButton } from "./join-button";
 
 export const metadata: Metadata = { title: "Join your clan" };
 
@@ -51,21 +51,44 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       .select({ id: membership.id })
       .from(membership)
       .where(and(eq(membership.clanId, row.invite.clanId), eq(membership.userId, current.id)));
+    if (already) {
+      return (
+        <>
+          {intro}
+          <Link href="/home" className="mt-6 inline-block font-medium text-pine hover:underline">
+            You&apos;re already in this clan. Go to your home.
+          </Link>
+        </>
+      );
+    }
+    if (current.email.toLowerCase() !== row.invite.email) {
+      return (
+        <>
+          {intro}
+          <p className="mt-6 text-[0.95rem] text-muted-foreground">
+            This invite is for another email address, and you&apos;re signed in as{" "}
+            <span className="font-medium text-ink">{current.email}</span>. Sign out, then open the link again with the
+            email your mentor added.
+          </p>
+          <SignOutButton />
+        </>
+      );
+    }
     return (
       <>
         {intro}
-        <div className="mt-7 rounded-xl border bg-card p-4 text-sm">
-          Signed in as <span className="font-medium text-ink">{current.email}</span>
-        </div>
-        <div className="mt-4">
-          {already ? (
-            <Link href="/home" className="font-medium text-pine hover:underline">
-              You&apos;re already in this clan. Go to your home.
-            </Link>
-          ) : (
+        {row.invite.acceptedAt ? (
+          <p className="mt-6 text-[0.95rem] text-muted-foreground">
+            This invite was already used. Ask your mentor to add you again.
+          </p>
+        ) : (
+          <>
+            <div className="mt-7 mb-4 rounded-xl border bg-card p-4 text-sm">
+              Signed in as <span className="font-medium text-ink">{current.email}</span>
+            </div>
             <JoinButton token={token} clanName={row.clanName} />
-          )}
-        </div>
+          </>
+        )}
       </>
     );
   }
@@ -94,12 +117,6 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       <div className="mt-7">
         <SignupForm next="/home" google={googleEnabled} lockedEmail={row.invite.email} />
       </div>
-      <p className="mt-6 text-sm text-muted-foreground">
-        Already have an account with another email?{" "}
-        <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`} className="font-medium text-pine hover:underline">
-          Sign in
-        </Link>
-      </p>
     </>
   );
 }

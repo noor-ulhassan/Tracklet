@@ -63,7 +63,7 @@ export async function getAssignmentDetail(assignmentId: string) {
       .select({
         assignment,
         task,
-        mentee: { id: user.id, name: user.name, email: user.email, image: user.image, github: user.github },
+        mentee: { id: user.id, name: user.name, image: user.image, github: user.github },
       })
       .from(assignment)
       .innerJoin(task, eq(task.id, assignment.taskId))

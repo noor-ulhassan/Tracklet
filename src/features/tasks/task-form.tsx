@@ -27,7 +27,7 @@ import type { TaskKind } from "@/db/schema";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { createTask, deleteTask, updateTask } from "@/server/actions/tasks";
-import { navigate } from "@/components/app/nav-progress";
+import { leaveDeleted, navigate } from "@/components/app/nav-progress";
 
 type Audience = "clan" | "selected";
 
@@ -112,7 +112,7 @@ export function TaskForm({
 
   function remove() {
     if (!task) return;
-    act(() => deleteTask(task.id), { onSuccess: () => navigate(router, "/tasks") });
+    act(() => deleteTask(task.id), { onSuccess: () => leaveDeleted(router, "/tasks") });
   }
 
   return (

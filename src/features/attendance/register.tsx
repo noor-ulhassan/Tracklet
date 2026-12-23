@@ -27,6 +27,11 @@ function toMap(people: RegisterPerson[]): EntryMap {
   return Object.fromEntries(people.map((p) => [p.id, { status: p.status, note: p.note }]));
 }
 
+/** Someone can join the clan while this page is open, so a person may not have an entry yet. */
+function entryOf(map: EntryMap, p: RegisterPerson): Entry {
+  return map[p.id] ?? { status: p.status, note: p.note };
+}
+
 export function Register({ meetingId, people }: { meetingId: string; people: RegisterPerson[] }) {
   const [pending, act] = useAction();
   const [saved, setSaved] = useState<EntryMap>(() => toMap(people));
@@ -36,14 +41,18 @@ export function Register({ meetingId, people }: { meetingId: string; people: Reg
   );
 
   const dirty = useMemo(
-    () => people.some((p) => entries[p.id].status !== saved[p.id].status || entries[p.id].note.trim() !== saved[p.id].note.trim()),
+    () => people.some((p) => {
+      const now = entryOf(entries, p);
+      const before = entryOf(saved, p);
+      return now.status !== before.status || now.note.trim() !== before.note.trim();
+    }),
     [people, entries, saved],
   );
 
   const tally = useMemo(() => {
     const t = { present: 0, late: 0, excused: 0, absent: 0, unmarked: 0 };
     for (const p of people) {
-      const s = entries[p.id].status;
+      const s = entryOf(entries, p).status;
       if (s) t[s]++;
       else t.unmarked++;
     }
@@ -51,15 +60,20 @@ export function Register({ meetingId, people }: { meetingId: string; people: Reg
   }, [people, entries]);
 
   function setStatus(id: string, status: AttendanceStatus | null) {
-    setEntries((prev) => ({ ...prev, [id]: { status, note: status ? prev[id].note : "" } }));
+    setEntries((prev) => ({ ...prev, [id]: { status, note: status ? (prev[id]?.note ?? "") : "" } }));
     if (!status) setOpenNotes((prev) => new Set([...prev].filter((x) => x !== id)));
   }
   function setNote(id: string, note: string) {
-    setEntries((prev) => ({ ...prev, [id]: { ...prev[id], note } }));
+    setEntries((prev) => ({ ...prev, [id]: { status: prev[id]?.status ?? null, note } }));
   }
   function markAllPresent() {
     setEntries((prev) =>
-      Object.fromEntries(Object.entries(prev).map(([id, e]) => [id, e.status ? e : { ...e, status: "present" as const }])),
+      Object.fromEntries(
+        people.map((p) => {
+          const e = entryOf(prev, p);
+          return [p.id, e.status ? e : { ...e, status: "present" as const }];
+        }),
+      ),
     );
   }
 
@@ -70,8 +84,8 @@ export function Register({ meetingId, people }: { meetingId: string; people: Reg
           meetingId,
           entries: people.map((p) => ({
             userId: p.id,
-            status: entries[p.id].status,
-            note: entries[p.id].status ? entries[p.id].note.trim() : "",
+            status: entryOf(entries, p).status,
+            note: entryOf(entries, p).status ? entryOf(entries, p).note.trim() : "",
           })),
         }),
       {
@@ -105,7 +119,7 @@ export function Register({ meetingId, people }: { meetingId: string; people: Reg
 
       <ul className="divide-y">
         {people.map((p) => {
-          const e = entries[p.id];
+          const e = entryOf(entries, p);
           const showNote = openNotes.has(p.id);
           return (
             <li key={p.id} className="px-4 py-3.5 sm:px-5">

@@ -26,6 +26,14 @@ async function loadMeeting(meetingId: string) {
   return row;
 }
 
+async function tellClan(clanId: string, exceptId: string, title: string, startsAt: Date) {
+  const members = await db.select({ id: membership.userId }).from(membership).where(eq(membership.clanId, clanId));
+  await notify(
+    members.map((m) => m.id).filter((id) => id !== exceptId),
+    { title, body: formatMeetingTime(startsAt), href: "/attendance" },
+  );
+}
+
 export async function createMeeting(input: MeetingInput & { clanId: string }) {
   return run(async () => {
     const clanId = zId.parse(input.clanId);
@@ -37,14 +45,7 @@ export async function createMeeting(input: MeetingInput & { clanId: string }) {
       .values({ ...data, startsAt, clanId, createdById: user.id })
       .returning({ id: meeting.id });
 
-    const members = await db
-      .select({ id: membership.userId })
-      .from(membership)
-      .where(eq(membership.clanId, clanId));
-    await notify(
-      members.map((m) => m.id).filter((id) => id !== user.id),
-      { title: `Session scheduled: ${data.title}`, body: formatMeetingTime(startsAt), href: `/attendance` },
-    );
+    await tellClan(clanId, user.id, `Session scheduled: ${data.title}`, startsAt);
     return created;
   }, "Session scheduled");
 }
@@ -52,12 +53,16 @@ export async function createMeeting(input: MeetingInput & { clanId: string }) {
 export async function updateMeeting(input: MeetingInput & { meetingId: string }) {
   return run(async () => {
     const existing = await loadMeeting(input.meetingId);
-    await assertClanRole(existing.clanId, ["mentor"]);
+    const { user } = await assertClanRole(existing.clanId, ["mentor"]);
     const data = meetingInput.parse(input);
+    const startsAt = zonedToDate(data.startsAt);
     await db
       .update(meeting)
-      .set({ ...data, startsAt: zonedToDate(data.startsAt) })
+      .set({ ...data, startsAt })
       .where(eq(meeting.id, existing.id));
+    if (startsAt.getTime() !== existing.startsAt.getTime() && startsAt.getTime() > Date.now()) {
+      await tellClan(existing.clanId, user.id, `New time for ${data.title}`, startsAt);
+    }
     return null;
   }, "Session updated");
 }
@@ -65,10 +70,13 @@ export async function updateMeeting(input: MeetingInput & { meetingId: string })
 export async function deleteMeeting(meetingId: string) {
   return run(async () => {
     const existing = await loadMeeting(meetingId);
-    await assertClanRole(existing.clanId, ["mentor"]);
+    const { user } = await assertClanRole(existing.clanId, ["mentor"]);
     await db.delete(meeting).where(eq(meeting.id, existing.id));
+    if (existing.startsAt.getTime() > Date.now()) {
+      await tellClan(existing.clanId, user.id, `Session cancelled: ${existing.title}`, existing.startsAt);
+    }
     return null;
-  }, "Session deleted");
+  }, "Session deleted", { stay: false });
 }
 
 const markInput = z.object({

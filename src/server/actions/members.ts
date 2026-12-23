@@ -96,12 +96,24 @@ export async function revokeInvite(inviteId: string) {
   }, "Invite removed");
 }
 
+/** Stops a change that would leave the clan without a mentor. */
+async function assertOtherMentor(clanId: string, membershipId: string) {
+  const [other] = await db
+    .select({ id: membership.id })
+    .from(membership)
+    .where(and(eq(membership.clanId, clanId), eq(membership.role, "mentor"), ne(membership.id, membershipId)))
+    .limit(1);
+  if (!other) throw new UserError("Every clan needs at least one mentor. Make someone else a mentor first.");
+}
+
 /** Removes someone from a clan, along with their task history in it. */
 export async function removeMember(membershipId: string) {
   return run(async () => {
     const [row] = await db.select().from(membership).where(eq(membership.id, zId.parse(membershipId)));
     if (!row) throw new UserError("They're no longer in this clan.");
-    await assertClanRole(row.clanId, ["mentor"]);
+    const { user: actor } = await assertClanRole(row.clanId, ["mentor"]);
+    if (row.userId === actor.id) throw new UserError("Ask another mentor or an admin to remove you.");
+    if (row.role === "mentor") await assertOtherMentor(row.clanId, row.id);
 
     const clanTasks = db.select({ id: task.id }).from(task).where(eq(task.clanId, row.clanId));
     await db
@@ -122,12 +134,7 @@ export async function changeMemberRole(input: { membershipId: string; role: (typ
       throw new UserError("Ask another mentor to change your own role.");
     }
     if (row.role === "mentor" && role === "mentee") {
-      const [other] = await db
-        .select({ id: membership.id })
-        .from(membership)
-        .where(and(eq(membership.clanId, row.clanId), eq(membership.role, "mentor"), ne(membership.id, row.id)))
-        .limit(1);
-      if (!other) throw new UserError("Every clan needs at least one mentor. Make someone else a mentor first.");
+      await assertOtherMentor(row.clanId, row.id);
     }
     await db.update(membership).set({ role }).where(eq(membership.id, row.id));
     if (role === "mentee" && row.role !== "mentee") await assignOpenClanTasks(row.clanId, row.userId);
@@ -141,10 +148,13 @@ export async function acceptInvite(token: string) {
     const current = await assertSignedIn();
     const [row] = await db.select().from(invite).where(eq(invite.token, z.string().min(10).parse(token)));
     if (!row) throw new UserError("This invite link is no longer valid. Ask your mentor for a new one.");
-    await joinClan(row.clanId, current.id, row.role);
-    if (!row.acceptedAt) {
-      await db.update(invite).set({ acceptedAt: new Date() }).where(eq(invite.id, row.id));
+    // An invite belongs to the email a mentor added. Forwarding the link doesn't let anyone else in.
+    if (row.email !== current.email.toLowerCase()) {
+      throw new UserError(`This invite is for ${row.email}. Sign in with that email to join.`);
     }
+    if (row.acceptedAt) throw new UserError("This invite was already used. Ask your mentor to add you again.");
+    await joinClan(row.clanId, current.id, row.role);
+    await db.update(invite).set({ acceptedAt: new Date() }).where(eq(invite.id, row.id));
     (await cookies()).set(ACTIVE_CLAN_COOKIE, row.clanId, {
       httpOnly: true,
       sameSite: "lax",

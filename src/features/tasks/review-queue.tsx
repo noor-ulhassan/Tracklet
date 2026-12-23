@@ -13,6 +13,7 @@ function toItem(it: ReviewBoardItem, now: Date): WorkbenchItem {
   const sent = it.submittedAt ? new Date(it.submittedAt) : null;
   return {
     id: it.id,
+    sentAt: sent?.toISOString() ?? null,
     menteeId: it.menteeId,
     menteeName: it.menteeName,
     menteeImage: it.menteeImage,

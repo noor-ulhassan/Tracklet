@@ -170,15 +170,14 @@ export async function reviewAssignment(input: z.input<typeof reviewInput>) {
       const data = reviewInput.parse(input);
       const { a, task: t } = await load(data.assignmentId);
       const { user: mentor } = await assertClanRole(t.clanId, ["mentor"]);
-      // Only work that was sent in can be reviewed. This also stops a double click or a second
-      // mentor from awarding the points twice.
-      if (a.status !== "submitted") {
+      if (a.status === "done") throw new UserError("This work was already marked complete.");
+      // A mentor can complete work that was never sent in, like a video they talked through.
+      // Sending back only makes sense for something they received.
+      if (data.decision === "changes" && a.status !== "submitted") {
         throw new UserError(
-          a.status === "done"
-            ? "This work was already marked complete."
-            : a.status === "changes_requested"
-              ? "This work was already sent back. It will come back to you when they send it again."
-              : "They haven't sent this in yet.",
+          a.status === "changes_requested"
+            ? "This work was already sent back. It will come back to you when they send it again."
+            : "They haven't sent this in yet.",
         );
       }
       if (data.decision === "changes" && !data.feedback) {
@@ -186,7 +185,7 @@ export async function reviewAssignment(input: z.input<typeof reviewInput>) {
       }
       const now = new Date();
       const approved = data.decision === "approve";
-      await db
+      const saved = await db
         .update(assignment)
         .set({
           status: approved ? "done" : "changes_requested",
@@ -195,7 +194,10 @@ export async function reviewAssignment(input: z.input<typeof reviewInput>) {
           reviewedById: mentor.id,
           reviewedAt: now,
         })
-        .where(eq(assignment.id, a.id));
+        // Only if nothing changed meanwhile, so a double click or a second mentor can't award points twice.
+        .where(and(eq(assignment.id, a.id), eq(assignment.status, a.status)))
+        .returning({ id: assignment.id });
+      if (saved.length === 0) throw new UserError("Someone else just updated this work. Reload the page to see it.");
       await db.insert(activity).values({
         assignmentId: a.id,
         authorId: mentor.id,
@@ -217,7 +219,7 @@ export async function reviewAssignment(input: z.input<typeof reviewInput>) {
 export async function reopenAssignment(assignmentId: string) {
   return run(async () => {
     const { a, task: t } = await load(assignmentId);
-    await assertClanRole(t.clanId, ["mentor"]);
+    const { user: mentor } = await assertClanRole(t.clanId, ["mentor"]);
     if (a.status !== "done") throw new UserError("Only completed work can be reopened.");
     await db
       .update(assignment)
@@ -229,6 +231,11 @@ export async function reopenAssignment(assignmentId: string) {
         reviewedById: null,
       })
       .where(eq(assignment.id, a.id));
+    await notify([a.menteeId], {
+      title: `${t.title} was reopened`,
+      body: a.submittedAt ? `${mentor.name} is taking another look at it.` : `${mentor.name} put it back on your list.`,
+      href: `/assignments/${a.id}`,
+    });
     return null;
   }, "Reopened");
 }

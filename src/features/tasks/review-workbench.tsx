@@ -21,11 +21,14 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import type { TaskKind } from "@/db/schema";
 import { useAction } from "@/lib/use-action";
+import { decisionFrom } from "@/lib/decision";
 import { cn } from "@/lib/utils";
 import { reviewAssignment } from "@/server/actions/assignments";
 
 export type WorkbenchItem = {
   id: string;
+  /** When it was sent. Work sent back and sent again counts as new. */
+  sentAt: string | null;
   menteeId: string;
   menteeName: string;
   menteeImage: string | null;
@@ -86,7 +89,7 @@ export function ReviewWorkbench({
 
   const lists = { waiting, sentBack, reviewed };
   const queue = useMemo(
-    () => waiting.filter((i) => !done.has(i.id)),
+    () => waiting.filter((i) => !done.has(`${i.id}@${i.sentAt}`)),
     [waiting, done],
   );
 
@@ -107,7 +110,8 @@ export function ReviewWorkbench({
   function afterReview(id: string) {
     const rest = queue.filter((i) => i.id !== id);
     const nextItem = rest[Math.min(openIndex, rest.length - 1)] ?? null;
-    setDone((prev) => new Set(prev).add(id));
+    const sentAt = queue.find((i) => i.id === id)?.sentAt ?? null;
+    setDone((prev) => new Set(prev).add(`${id}@${sentAt}`));
     setOpenId(nextItem?.id ?? null);
   }
 
@@ -286,6 +290,8 @@ function ReviewBody({
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    const decision = decisionFrom(e);
+    setDecision(decision);
     act(
       () =>
         reviewAssignment({
@@ -407,11 +413,11 @@ function ReviewBody({
             <p className="pb-2 text-xs text-muted-foreground">Task is worth {item.points}.</p>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            <Button type="submit" size="lg" disabled={pending} onClick={() => setDecision("approve")}>
+            <Button type="submit" size="lg" disabled={pending} value="approve">
               {pending && decision === "approve" ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
               Mark complete
             </Button>
-            <Button type="submit" size="lg" variant="outline" disabled={pending} onClick={() => setDecision("changes")}>
+            <Button type="submit" size="lg" variant="outline" disabled={pending} value="changes">
               {pending && decision === "changes" ? <Loader2 className="animate-spin" /> : <RotateCcw />}
               Ask for changes
             </Button>

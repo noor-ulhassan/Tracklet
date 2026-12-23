@@ -13,11 +13,14 @@ export class UserError extends Error {}
 /**
  * Runs a mutation, refreshes the UI, and turns expected failures into a
  * message for a toast. Unexpected errors are logged and reported generically.
+ *
+ * Pass `stay: false` when the page the person is on goes away with the change, like deleting
+ * a task from its own page. The caller then moves on and refreshes, instead of flashing "not found".
  */
-export async function run<T>(fn: () => Promise<T>, message?: string): Promise<ActionResult<T>> {
+export async function run<T>(fn: () => Promise<T>, message?: string, { stay = true } = {}): Promise<ActionResult<T>> {
   try {
     const data = await fn();
-    revalidatePath("/", "layout");
+    if (stay) revalidatePath("/", "layout");
     return { ok: true, data, message };
   } catch (error) {
     if (error instanceof UserError || error instanceof ForbiddenError) {
