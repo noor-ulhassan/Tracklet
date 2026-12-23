@@ -9,7 +9,7 @@ import { findByRef } from "@/data/roadmaps";
 import { getRoadmaps } from "@/server/queries/roadmaps";
 import { dayRange, roadmapStepFields } from "@/server/roadmap-schema";
 import { addDays, today } from "@/lib/dates";
-import { notify } from "@/server/notify";
+import { notifyEach } from "@/server/notify";
 import { assertClanRole } from "@/server/session";
 
 const taskInput = z.object({
@@ -55,16 +55,32 @@ async function targetMentees(clanId: string, audience: "clan" | "selected", pick
   return chosen;
 }
 
-async function assignAndNotify(taskId: string, title: string, menteeIds: string[]) {
-  if (menteeIds.length === 0) return;
+/** Gives each task to every mentee who doesn't have it yet, tells them, and returns the ids of tasks that reached someone new. */
+async function assignAndNotify(tasks: { id: string; title: string }[], menteeIds: string[]) {
+  if (menteeIds.length === 0 || tasks.length === 0) return new Set<string>();
   const created = await db
     .insert(assignment)
-    .values(menteeIds.map((menteeId) => ({ taskId, menteeId })))
+    .values(tasks.flatMap((t) => menteeIds.map((menteeId) => ({ taskId: t.id, menteeId }))))
     .onConflictDoNothing()
-    .returning({ id: assignment.id, menteeId: assignment.menteeId });
-  for (const a of created) {
-    await notify([a.menteeId], { title: `New task: ${title}`, href: `/assignments/${a.id}` });
-  }
+    .returning({ id: assignment.id, taskId: assignment.taskId, menteeId: assignment.menteeId });
+
+  const titles = new Map(tasks.map((t) => [t.id, t.title]));
+  const byMentee = new Map<string, typeof created>();
+  for (const a of created) byMentee.set(a.menteeId, [...(byMentee.get(a.menteeId) ?? []), a]);
+  // One notification per mentee, however many tasks they were just given.
+  await notifyEach(
+    [...byMentee].map(([userId, given]) =>
+      given.length === 1
+        ? { userId, title: `New task: ${titles.get(given[0].taskId)}`, href: `/assignments/${given[0].id}` }
+        : {
+            userId,
+            title: `${given.length} new tasks`,
+            body: given.map((a) => titles.get(a.taskId)).join(", ").slice(0, 140),
+            href: "/tasks",
+          },
+    ),
+  );
+  return new Set(created.map((a) => a.taskId));
 }
 
 export async function createTask(input: TaskInput & { clanId: string }) {
@@ -78,7 +94,7 @@ export async function createTask(input: TaskInput & { clanId: string }) {
       .insert(task)
       .values({ ...withDays(data), clanId, createdById: user.id })
       .returning({ id: task.id });
-    await assignAndNotify(created.id, data.title, targets);
+    await assignAndNotify([{ id: created.id, title: data.title }], targets);
     return { id: created.id, assigned: targets.length };
   }, "Task assigned");
 }
@@ -97,7 +113,7 @@ export async function updateTask(input: TaskInput & { taskId: string }) {
       .where(eq(task.id, existing.id));
 
     // New people get the task. People taken off it lose it only if they never started.
-    await assignAndNotify(existing.id, data.title, targets);
+    await assignAndNotify([{ id: existing.id, title: data.title }], targets);
     const untouched = await db
       .select({ id: assignment.id })
       .from(assignment)
@@ -179,20 +195,16 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
 
     // Skip items this audience already has from the roadmap, so a double click never makes duplicates.
     const existing = await db
-      .select({ ref: task.roadmapItem, audience: task.audience })
+      .select({ id: task.id, ref: task.roadmapItem, audience: task.audience })
       .from(task)
       .where(and(eq(task.clanId, data.clanId), inArray(task.roadmapItem, data.refs)));
     const alreadyClan = new Set(existing.filter((e) => e.audience === "clan").map((e) => e.ref));
     // For "only some mentees", reuse the earlier task from the same roadmap item instead of making a twin.
-    const selectedTasks = data.audience === "selected"
-      ? await db
-          .select({ id: task.id, ref: task.roadmapItem })
-          .from(task)
-          .where(and(eq(task.clanId, data.clanId), eq(task.audience, "selected"), inArray(task.roadmapItem, data.refs)))
-      : [];
-    const selectedByRef = new Map(selectedTasks.map((t) => [t.ref, t.id]));
+    const selectedByRef = new Map(existing.filter((e) => e.audience === "selected").map((t) => [t.ref, t.id]));
 
-    let created = 0;
+    const reused: { id: string; title: string }[] = [];
+    const fresh: (typeof task.$inferInsert)[] = [];
+    const startedAt = Date.now();
     for (const p of picked) {
       const { roadmap } = p!;
       const ref = `${roadmap.id}/${p!.item.id}`;
@@ -207,10 +219,7 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
         // A reworded step gets its own task, so the earlier wording isn't overwritten.
         const earlier = edited ? undefined : selectedByRef.get(ref);
         if (earlier) {
-          const before = await db.select({ id: assignment.id }).from(assignment).where(eq(assignment.taskId, earlier));
-          await assignAndNotify(earlier, item.title, targets);
-          const after = await db.select({ id: assignment.id }).from(assignment).where(eq(assignment.taskId, earlier));
-          if (after.length > before.length) created++;
+          reused.push({ id: earlier, title: item.title });
           continue;
         }
       }
@@ -221,29 +230,29 @@ export async function assignFromRoadmap(input: z.input<typeof roadmapInput>) {
         cursor = addDays(cursor, days.minDays);
         dueDate = cursor;
       }
-      const [row] = await db
-        .insert(task)
-        .values({
-          clanId: data.clanId,
-          title: item.title,
-          kind: item.kind,
-          brief,
-          deliverable: item.deliverable ?? null,
-          resources: item.links,
-          roadmapItem: ref,
-          dueDate,
-          estimateMinDays: days.minDays,
-          estimateMaxDays: days.maxDays,
-          videoHours: item.videoHours ?? null,
-          points: data.points,
-          audience: data.audience,
-          createdById: user.id,
-        })
-        .returning({ id: task.id });
-      await assignAndNotify(row.id, item.title, targets);
-      created++;
+      fresh.push({
+        clanId: data.clanId,
+        title: item.title,
+        kind: item.kind,
+        brief,
+        deliverable: item.deliverable ?? null,
+        resources: item.links,
+        roadmapItem: ref,
+        dueDate,
+        estimateMinDays: days.minDays,
+        estimateMaxDays: days.maxDays,
+        videoHours: item.videoHours ?? null,
+        points: data.points,
+        audience: data.audience,
+        createdById: user.id,
+        // Saved together, but still listed in roadmap order.
+        createdAt: new Date(startedAt + fresh.length),
+      });
     }
-    if (created === 0) throw new UserError("Those tasks are already assigned to the whole clan.");
+    const inserted = fresh.length ? await db.insert(task).values(fresh).returning({ id: task.id, title: task.title }) : [];
+    const reached = await assignAndNotify([...inserted, ...reused], targets);
+    const created = inserted.length + reused.filter((t) => reached.has(t.id)).length;
+    if (created === 0) throw new UserError("Everyone you picked already has those tasks.");
     return { created, skipped: picked.length - created };
   }, "Tasks assigned");
 }

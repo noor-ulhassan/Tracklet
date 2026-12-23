@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { attendance, ATTENDANCE_STATUSES, meeting, membership } from "@/db/schema";
@@ -101,29 +101,30 @@ export async function markAttendance(input: z.input<typeof markInput>) {
     const allowed = new Set(members.map((m) => m.id));
     const now = new Date();
 
-    for (const entry of data.entries) {
-      if (!allowed.has(entry.userId)) continue;
-      if (entry.status === null) {
-        await db
-          .delete(attendance)
-          .where(and(eq(attendance.meetingId, existing.id), eq(attendance.userId, entry.userId)));
-        continue;
-      }
-      await db
-        .insert(attendance)
-        .values({
-          meetingId: existing.id,
-          userId: entry.userId,
-          status: entry.status,
-          note: entry.note,
-          markedById: user.id,
-          markedAt: now,
-        })
-        .onConflictDoUpdate({
-          target: [attendance.meetingId, attendance.userId],
-          set: { status: entry.status, note: entry.note, markedById: user.id, markedAt: now },
-        });
-    }
+    const entries = data.entries.filter((e) => allowed.has(e.userId));
+    const marked = entries.flatMap((e) =>
+      e.status ? [{ meetingId: existing.id, userId: e.userId, status: e.status, note: e.note, markedById: user.id, markedAt: now }] : [],
+    );
+    const cleared = entries.filter((e) => !e.status).map((e) => e.userId);
+    await Promise.all([
+      marked.length
+        ? db
+            .insert(attendance)
+            .values(marked)
+            .onConflictDoUpdate({
+              target: [attendance.meetingId, attendance.userId],
+              set: {
+                status: sql`excluded.status`,
+                note: sql`excluded.note`,
+                markedById: sql`excluded.marked_by_id`,
+                markedAt: sql`excluded.marked_at`,
+              },
+            })
+        : null,
+      cleared.length
+        ? db.delete(attendance).where(and(eq(attendance.meetingId, existing.id), inArray(attendance.userId, cleared)))
+        : null,
+    ]);
     return null;
   }, "Attendance saved");
 }

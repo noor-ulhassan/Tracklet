@@ -40,42 +40,47 @@ export async function inviteToClan(input: { clanId: string; emails: string; role
     if (emails.length === 0) throw new UserError("Add at least one email address.");
     if (emails.length > 100) throw new UserError("Add up to 100 emails at a time.");
 
-    const [target] = await db.select({ name: clan.name }).from(clan).where(eq(clan.id, clanId));
-    const outcome: InviteOutcome = { added: [], invited: [], alreadyIn: [], invalid: [] };
+    const valid = emails.filter((e) => emailSchema.safeParse(e).success);
+    const [[target], accounts, earlier] = await Promise.all([
+      db.select({ name: clan.name }).from(clan).where(eq(clan.id, clanId)),
+      valid.length ? db.select({ id: user.id, email: user.email }).from(user).where(inArray(user.email, valid)) : [],
+      valid.length
+        ? db.select({ email: invite.email, token: invite.token }).from(invite).where(and(eq(invite.clanId, clanId), inArray(invite.email, valid)))
+        : [],
+    ]);
+    const accountOf = new Map(accounts.map((a) => [a.email, a.id]));
+    const tokenOf = new Map(earlier.map((i) => [i.email, i.token]));
+    const outcome: InviteOutcome = { added: [], invited: [], alreadyIn: [], invalid: emails.filter((e) => !valid.includes(e)) };
 
-    for (const email of emails) {
-      if (!emailSchema.safeParse(email).success) {
-        outcome.invalid.push(email);
-        continue;
-      }
-      const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-      if (existing) {
-        const { created } = await joinClan(clanId, existing.id, role);
-        (created ? outcome.added : outcome.alreadyIn).push(email);
-        continue;
-      }
+    // One at a time: joining also hands out tasks and tells the mentors.
+    for (const email of valid) {
+      const id = accountOf.get(email);
+      if (!id) continue;
+      const { created } = await joinClan(clanId, id, role);
+      (created ? outcome.added : outcome.alreadyIn).push(email);
+    }
 
-      const [pending] = await db
-        .select()
-        .from(invite)
-        .where(and(eq(invite.clanId, clanId), eq(invite.email, email)));
-      let token = pending?.token;
-      if (pending) {
-        await db
-          .update(invite)
-          .set({ role, acceptedAt: null, invitedById: inviter.id })
-          .where(eq(invite.id, pending.id));
-      } else {
-        token = newToken();
-        await db.insert(invite).values({ clanId, email, role, token, invitedById: inviter.id });
-      }
-      const link = await appUrl(`/invite/${token}`);
-      const { sent } = await sendEmail({
-        to: email,
-        subject: `${inviter.name} added you to ${target?.name ?? "a clan"} on ${APP_NAME}`,
-        text: `Assalam o Alaikum,\n\n${inviter.name} added you to ${target?.name} as a ${role}.\n\nCreate your account with this email address to see your tasks and sessions:\n${link}\n`,
-      });
-      outcome.invited.push({ email, link, emailed: sent });
+    const newcomers = valid.filter((e) => !accountOf.has(e)).map((email) => ({ email, token: tokenOf.get(email) ?? newToken() }));
+    if (newcomers.length) {
+      await db
+        .insert(invite)
+        .values(newcomers.map((n) => ({ ...n, clanId, role, invitedById: inviter.id })))
+        .onConflictDoUpdate({
+          target: [invite.clanId, invite.email],
+          set: { role, acceptedAt: null, invitedById: inviter.id },
+        });
+      const base = await appUrl("/invite/");
+      outcome.invited = await Promise.all(
+        newcomers.map(async ({ email, token }) => {
+          const link = `${base}${token}`;
+          const { sent } = await sendEmail({
+            to: email,
+            subject: `${inviter.name} added you to ${target?.name ?? "a clan"} on ${APP_NAME}`,
+            text: `Assalam o Alaikum,\n\n${inviter.name} added you to ${target?.name} as a ${role}.\n\nCreate your account with this email address to see your tasks and sessions:\n${link}\n`,
+          }).catch(() => ({ sent: false }));
+          return { email, link, emailed: sent };
+        }),
+      );
     }
     return outcome;
   });

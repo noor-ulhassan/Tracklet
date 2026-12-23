@@ -187,7 +187,7 @@ export const task = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("task_clan_idx").on(t.clanId)],
+  (t) => [index("task_clan_idx").on(t.clanId), index("task_roadmap_item_idx").on(t.clanId, t.roadmapItem)],
 );
 
 export const ASSIGNMENT_STATUSES = [
@@ -225,6 +225,7 @@ export const assignment = pgTable(
   (t) => [
     uniqueIndex("assignment_task_mentee_idx").on(t.taskId, t.menteeId),
     index("assignment_mentee_idx").on(t.menteeId),
+    index("assignment_status_idx").on(t.status),
   ],
 );
 
@@ -314,7 +315,7 @@ export const activity = pgTable(
     body: text("body"),
     createdAt: createdAt(),
   },
-  (t) => [index("activity_assignment_idx").on(t.assignmentId)],
+  (t) => [index("activity_assignment_idx").on(t.assignmentId, t.createdAt), index("activity_created_idx").on(t.createdAt)],
 );
 
 /* ---------------------------------------------------------- attendance -- */
