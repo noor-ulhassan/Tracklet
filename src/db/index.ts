@@ -1,6 +1,5 @@
 import { drizzle as drizzlePostgres, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
-import { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "@electric-sql/pglite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
@@ -19,22 +18,41 @@ const store: Cache = (cache.__trackletDb ??= {});
 
 export const usingPglite = !process.env.DATABASE_URL;
 
+/**
+ * Prepared statements halve the trips per query, but a transaction pooler has to support them.
+ * Neon's does. Other hosts keep the safe setting unless DATABASE_PREPARE=true.
+ */
+function canPrepare(url: string) {
+  if (process.env.DATABASE_PREPARE) return process.env.DATABASE_PREPARE === "true";
+  try {
+    return new URL(url).hostname.endsWith(".neon.tech");
+  } catch {
+    return false;
+  }
+}
+
 function connect(): Database {
   const url = process.env.DATABASE_URL;
   if (url) {
     const client = postgres(url, {
-      prepare: false, // required for pooled connections (Neon, Supabase pgbouncer)
-      max: Number(process.env.DATABASE_POOL_MAX ?? 5),
-      idle_timeout: 20,
+      prepare: canPrepare(url),
+      max: Number(process.env.DATABASE_POOL_MAX ?? 8),
+      // Opening a connection takes several trips, so keep it between page views.
+      idle_timeout: 120,
       connect_timeout: 10,
     });
     return drizzlePostgres(client, { schema });
   }
+  // Loaded only for local development, so production never parses the embedded database.
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { drizzle: drizzlePglite } = require("drizzle-orm/pglite") as typeof import("drizzle-orm/pglite");
   if (!store.pglite) {
+    const { PGlite: Embedded } = require("@electric-sql/pglite") as typeof import("@electric-sql/pglite");
     const dir = path.join(/*turbopackIgnore: true*/ process.cwd(), ".data", "pglite");
     mkdirSync(dir, { recursive: true });
-    store.pglite = new PGlite(dir);
+    store.pglite = new Embedded(dir);
   }
+  /* eslint-enable @typescript-eslint/no-require-imports */
   return drizzlePglite(store.pglite, { schema }) as unknown as Database;
 }
 
