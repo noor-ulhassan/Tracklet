@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, max, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -43,37 +43,35 @@ export type ClanMember = Awaited<ReturnType<typeof getClanMembers>>[number];
 
 /** Mentees with the numbers a mentor scans for: open, overdue, waiting, points, attendance. */
 async function getMenteeRosterUncached(clanId: string) {
-  const members = (await getClanMembers(clanId)).filter((m) => m.role === "mentee");
-  if (members.length === 0) return [];
-  const ids = members.map((m) => m.id);
-
-  const [work, marks, lastLog, lastAct] = await Promise.all([
+  const [everyone, work, marks, lastLog, lastAct] = await Promise.all([
+    getClanMembers(clanId),
     db
       .select({ menteeId: assignment.menteeId, status: assignment.status, dueDate: task.dueDate, points: assignment.pointsAwarded })
       .from(assignment)
       .innerJoin(task, eq(task.id, assignment.taskId))
-      .where(and(eq(task.clanId, clanId), inArray(assignment.menteeId, ids))),
+      .where(eq(task.clanId, clanId)),
     db
       .select({ userId: attendance.userId, status: attendance.status })
       .from(attendance)
       .innerJoin(meeting, eq(meeting.id, attendance.meetingId))
-      .where(and(eq(meeting.clanId, clanId), inArray(attendance.userId, ids))),
+      .where(eq(meeting.clanId, clanId)),
     db
       .select({ menteeId: assignment.menteeId, at: max(progressLog.updatedAt) })
       .from(progressLog)
       .innerJoin(assignment, eq(assignment.id, progressLog.assignmentId))
       .innerJoin(task, eq(task.id, assignment.taskId))
-      .where(and(eq(task.clanId, clanId), inArray(assignment.menteeId, ids)))
+      .where(eq(task.clanId, clanId))
       .groupBy(assignment.menteeId),
     db
       .select({ menteeId: activity.authorId, at: max(activity.createdAt) })
       .from(activity)
       .innerJoin(assignment, eq(assignment.id, activity.assignmentId))
       .innerJoin(task, eq(task.id, assignment.taskId))
-      .where(and(eq(task.clanId, clanId), inArray(activity.authorId, ids)))
+      .where(eq(task.clanId, clanId))
       .groupBy(activity.authorId),
   ]);
 
+  const members = everyone.filter((m) => m.role === "mentee");
   const now = today();
   return members.map((m) => {
     const mine = work.filter((w) => w.menteeId === m.id);
@@ -122,28 +120,28 @@ export async function getPendingInvites(clanId: string) {
 
 /** One mentee's full record inside a clan. Returns null if they aren't in it. */
 export async function getMenteeRecord(clanId: string, menteeId: string) {
-  const [person] = await db
-    .select({ user, membership })
-    .from(membership)
-    .innerJoin(user, eq(user.id, membership.userId))
-    .where(and(eq(membership.clanId, clanId), eq(membership.userId, menteeId)));
+  const [[person], notes, recentLogs] = await Promise.all([
+    db
+      .select({ user, membership })
+      .from(membership)
+      .innerJoin(user, eq(user.id, membership.userId))
+      .where(and(eq(membership.clanId, clanId), eq(membership.userId, menteeId))),
+    db
+      .select({ id: menteeNote.id, body: menteeNote.body, createdAt: menteeNote.createdAt, authorId: menteeNote.authorId, authorName: user.name })
+      .from(menteeNote)
+      .leftJoin(user, eq(user.id, menteeNote.authorId))
+      .where(and(eq(menteeNote.clanId, clanId), eq(menteeNote.menteeId, menteeId)))
+      .orderBy(desc(menteeNote.createdAt)),
+    db
+      .select({ id: progressLog.id, day: progressLog.day, note: progressLog.note, minutes: progressLog.minutes, taskTitle: task.title, assignmentId: assignment.id })
+      .from(progressLog)
+      .innerJoin(assignment, eq(assignment.id, progressLog.assignmentId))
+      .innerJoin(task, eq(task.id, assignment.taskId))
+      .where(and(eq(task.clanId, clanId), eq(assignment.menteeId, menteeId)))
+      .orderBy(desc(progressLog.day))
+      .limit(20),
+  ]);
   if (!person) return null;
-
-  const notes = await db
-    .select({ id: menteeNote.id, body: menteeNote.body, createdAt: menteeNote.createdAt, authorId: menteeNote.authorId, authorName: user.name })
-    .from(menteeNote)
-    .leftJoin(user, eq(user.id, menteeNote.authorId))
-    .where(and(eq(menteeNote.clanId, clanId), eq(menteeNote.menteeId, menteeId)))
-    .orderBy(desc(menteeNote.createdAt));
-
-  const recentLogs = await db
-    .select({ id: progressLog.id, day: progressLog.day, note: progressLog.note, minutes: progressLog.minutes, taskTitle: task.title, assignmentId: assignment.id })
-    .from(progressLog)
-    .innerJoin(assignment, eq(assignment.id, progressLog.assignmentId))
-    .innerJoin(task, eq(task.id, assignment.taskId))
-    .where(and(eq(task.clanId, clanId), eq(assignment.menteeId, menteeId)))
-    .orderBy(desc(progressLog.day))
-    .limit(20);
 
   return { user: person.user, membership: person.membership, notes, recentLogs };
 }
@@ -152,16 +150,28 @@ export async function getMenteeRecord(clanId: string, menteeId: string) {
 
 /** Every task in the clan with how its mentees are doing on it. */
 export async function getTaskBoard(clanId: string) {
-  const tasks = await db
-    .select()
-    .from(task)
-    .where(eq(task.clanId, clanId))
-    .orderBy(sql`${task.dueDate} desc nulls last`, desc(task.createdAt));
-  if (tasks.length === 0) return [];
-  const rows = await db
-    .select({ taskId: assignment.taskId, status: assignment.status })
-    .from(assignment)
-    .where(inArray(assignment.taskId, tasks.map((t) => t.id)));
+  const [tasks, rows] = await Promise.all([
+    // Only what lists show; briefs and links stay behind until a task is opened.
+    db
+      .select({
+        id: task.id,
+        title: task.title,
+        kind: task.kind,
+        dueDate: task.dueDate,
+        audience: task.audience,
+        points: task.points,
+        roadmapItem: task.roadmapItem,
+        createdAt: task.createdAt,
+      })
+      .from(task)
+      .where(eq(task.clanId, clanId))
+      .orderBy(sql`${task.dueDate} desc nulls last`, desc(task.createdAt)),
+    db
+      .select({ taskId: assignment.taskId, status: assignment.status })
+      .from(assignment)
+      .innerJoin(task, eq(task.id, assignment.taskId))
+      .where(eq(task.clanId, clanId)),
+  ]);
 
   const now = today();
   return tasks.map((t) => {
@@ -177,11 +187,28 @@ export async function getTaskBoard(clanId: string) {
 }
 export type TaskBoardRow = Awaited<ReturnType<typeof getTaskBoard>>[number];
 
+/** Which roadmap steps are already out: to the whole clan, and to which mentees. */
+export async function getRoadmapUse(clanId: string) {
+  const rows = await db
+    .select({ ref: task.roadmapItem, audience: task.audience, menteeId: assignment.menteeId })
+    .from(task)
+    .leftJoin(assignment, eq(assignment.taskId, task.id))
+    .where(and(eq(task.clanId, clanId), isNotNull(task.roadmapItem)));
+  const given: Record<string, string[]> = {};
+  const assigned = new Set<string>();
+  for (const r of rows) {
+    const ref = r.ref as string;
+    if (r.audience === "clan") assigned.add(ref);
+    if (r.menteeId) (given[ref] ??= []).push(r.menteeId);
+  }
+  return { given, assigned: [...assigned] };
+}
+
 /** A task and each mentee's assignment on it, for the task overview page. */
 export async function getTaskOverview(taskId: string) {
-  const [row] = await db.select().from(task).where(eq(task.id, taskId));
-  if (!row) return null;
-  const assignments = await db
+  const [[row], assignments] = await Promise.all([
+    db.select().from(task).where(eq(task.id, taskId)),
+    db
     .select({
       id: assignment.id,
       status: assignment.status,
@@ -198,7 +225,9 @@ export async function getTaskOverview(taskId: string) {
     .from(assignment)
     .innerJoin(user, eq(user.id, assignment.menteeId))
     .where(eq(assignment.taskId, taskId))
-    .orderBy(asc(user.name));
+    .orderBy(asc(user.name)),
+  ]);
+  if (!row) return null;
   return { task: row, assignments };
 }
 
@@ -234,7 +263,15 @@ export type ReviewItem = Awaited<ReturnType<typeof getReviewQueue>>[number];
  */
 export async function getReviewBoard(clanId: string) {
   const since = new Date(Date.now() - 14 * 86_400_000);
-  const rows = await db
+  const onBoard = and(
+    eq(task.clanId, clanId),
+    or(
+      inArray(assignment.status, ["submitted", "changes_requested"]),
+      and(eq(assignment.status, "done"), gte(assignment.reviewedAt, since)),
+    ),
+  );
+  const [rows, logs] = await Promise.all([
+    db
     .select({
       id: assignment.id,
       status: assignment.status,
@@ -254,22 +291,16 @@ export async function getReviewBoard(clanId: string) {
     .from(assignment)
     .innerJoin(task, eq(task.id, assignment.taskId))
     .innerJoin(user, eq(user.id, assignment.menteeId))
-    .where(
-      and(
-        eq(task.clanId, clanId),
-        sql`(${assignment.status} in ('submitted', 'changes_requested') or (${assignment.status} = 'done' and ${assignment.reviewedAt} >= ${since}))`,
-      ),
-    )
-    .orderBy(asc(assignment.submittedAt));
-
-  const ids = rows.map((r) => r.id);
-  const logs = ids.length
-    ? await db
-        .select({ assignmentId: progressLog.assignmentId, day: progressLog.day, note: progressLog.note, minutes: progressLog.minutes })
-        .from(progressLog)
-        .where(inArray(progressLog.assignmentId, ids))
-        .orderBy(desc(progressLog.day))
-    : [];
+    .where(onBoard)
+    .orderBy(asc(assignment.submittedAt)),
+    db
+      .select({ assignmentId: progressLog.assignmentId, day: progressLog.day, note: progressLog.note, minutes: progressLog.minutes })
+      .from(progressLog)
+      .innerJoin(assignment, eq(assignment.id, progressLog.assignmentId))
+      .innerJoin(task, eq(task.id, assignment.taskId))
+      .where(onBoard)
+      .orderBy(desc(progressLog.day)),
+  ]);
   const byAssignment = new Map<string, typeof logs>();
   for (const l of logs) {
     const list = byAssignment.get(l.assignmentId) ?? [];
@@ -300,16 +331,14 @@ export type ReviewBoardItem = Awaited<ReturnType<typeof getReviewBoard>>["waitin
 
 /** Every session in the clan with a tally of its register. */
 export async function getMeetingsWithTally(clanId: string) {
-  const meetings = await db
-    .select()
-    .from(meeting)
-    .where(eq(meeting.clanId, clanId))
-    .orderBy(desc(meeting.startsAt));
-  if (meetings.length === 0) return [];
-  const marks = await db
-    .select({ meetingId: attendance.meetingId, status: attendance.status })
-    .from(attendance)
-    .where(inArray(attendance.meetingId, meetings.map((m) => m.id)));
+  const [meetings, marks] = await Promise.all([
+    db.select().from(meeting).where(eq(meeting.clanId, clanId)).orderBy(desc(meeting.startsAt)),
+    db
+      .select({ meetingId: attendance.meetingId, status: attendance.status })
+      .from(attendance)
+      .innerJoin(meeting, eq(meeting.id, attendance.meetingId))
+      .where(eq(meeting.clanId, clanId)),
+  ]);
   return meetings.map((m) => {
     const mine = marks.filter((a) => a.meetingId === m.id);
     const tally = { present: 0, late: 0, excused: 0, absent: 0 };
@@ -321,9 +350,9 @@ export type MeetingRow = Awaited<ReturnType<typeof getMeetingsWithTally>>[number
 
 /** One session plus every mentee and their mark, for taking the register. */
 export async function getMeetingRegister(meetingId: string) {
-  const [row] = await db.select().from(meeting).where(eq(meeting.id, meetingId));
-  if (!row) return null;
-  const people = await db
+  const [[row], people] = await Promise.all([
+    db.select().from(meeting).where(eq(meeting.id, meetingId)),
+    db
     .select({
       id: user.id,
       name: user.name,
@@ -333,22 +362,27 @@ export async function getMeetingRegister(meetingId: string) {
       status: attendance.status,
       note: attendance.note,
     })
-    .from(membership)
+    .from(meeting)
+    .innerJoin(membership, eq(membership.clanId, meeting.clanId))
     .innerJoin(user, eq(user.id, membership.userId))
-    .leftJoin(attendance, and(eq(attendance.meetingId, meetingId), eq(attendance.userId, user.id)))
-    .where(and(eq(membership.clanId, row.clanId), eq(membership.role, "mentee")))
-    .orderBy(asc(user.name));
+    .leftJoin(attendance, and(eq(attendance.meetingId, meeting.id), eq(attendance.userId, user.id)))
+    .where(and(eq(meeting.id, meetingId), eq(membership.role, "mentee")))
+    .orderBy(asc(user.name)),
+  ]);
+  if (!row) return null;
   return { meeting: row, people };
 }
 
 /* -------------------------------------------------------------- admin -- */
 
 export async function getWorkspaceClans() {
-  const clans = await db.select().from(clan).orderBy(asc(clan.archivedAt), asc(clan.name));
-  const counts = await db
-    .select({ clanId: membership.clanId, role: membership.role, n: sql<number>`count(*)`.mapWith(Number) })
-    .from(membership)
-    .groupBy(membership.clanId, membership.role);
+  const [clans, counts] = await Promise.all([
+    db.select().from(clan).orderBy(sql`${clan.archivedAt} asc nulls first`, asc(clan.name)),
+    db
+      .select({ clanId: membership.clanId, role: membership.role, n: sql<number>`count(*)`.mapWith(Number) })
+      .from(membership)
+      .groupBy(membership.clanId, membership.role),
+  ]);
   return clans.map((c) => ({
     ...c,
     mentors: counts.find((x) => x.clanId === c.id && x.role === "mentor")?.n ?? 0,
@@ -357,14 +391,16 @@ export async function getWorkspaceClans() {
 }
 
 export async function getWorkspaceUsers() {
-  const users = await db
-    .select({ id: user.id, name: user.name, email: user.email, image: user.image, role: user.role, createdAt: user.createdAt })
-    .from(user)
-    .orderBy(asc(user.name));
-  const links = await db
-    .select({ userId: membership.userId, role: membership.role, clanName: clan.name })
-    .from(membership)
-    .innerJoin(clan, eq(clan.id, membership.clanId));
+  const [users, links] = await Promise.all([
+    db
+      .select({ id: user.id, name: user.name, email: user.email, image: user.image, role: user.role, createdAt: user.createdAt })
+      .from(user)
+      .orderBy(asc(user.name)),
+    db
+      .select({ userId: membership.userId, role: membership.role, clanName: clan.name })
+      .from(membership)
+      .innerJoin(clan, eq(clan.id, membership.clanId)),
+  ]);
   return users.map((u) => ({ ...u, clans: links.filter((l) => l.userId === u.id) }));
 }
 

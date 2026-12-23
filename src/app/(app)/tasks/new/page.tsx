@@ -1,48 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, eq, isNotNull } from "drizzle-orm";
 import { PageHeader } from "@/components/app/bits";
 import { RoadmapPicker } from "@/features/tasks/roadmap-picker";
 import { TaskForm } from "@/features/tasks/task-form";
 import { getRoadmaps } from "@/server/queries/roadmaps";
-import { db } from "@/db";
-import { assignment, task } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { getClanMembers } from "@/server/queries/mentor";
+import { getClanMembers, getRoadmapUse } from "@/server/queries/mentor";
 import { requireMentorPage } from "@/server/session";
 
 export const metadata: Metadata = { title: "New task" };
 
 export default async function Page({ searchParams }: PageProps<"/tasks/new">) {
-  const viewer = await requireMentorPage();
-  const { from, mentee } = await searchParams;
+  const [viewer, { from, mentee }] = await Promise.all([requireMentorPage(), searchParams]);
   const menteeParam = Array.isArray(mentee) ? mentee[0] : mentee;
   const fromRoadmap = from === "roadmap";
-  const mentees = (await getClanMembers(viewer.clan.id))
-    .filter((m) => m.role === "mentee")
-    .map((m) => ({ id: m.id, name: m.name }));
-
+  const [members, { given, assigned }, roadmaps] = await Promise.all([
+    getClanMembers(viewer.clan.id),
+    fromRoadmap ? getRoadmapUse(viewer.clan.id) : { given: {}, assigned: [] },
+    fromRoadmap ? getRoadmaps() : [],
+  ]);
+  const mentees = members.filter((m) => m.role === "mentee").map((m) => ({ id: m.id, name: m.name }));
   const preset = mentees.find((m) => m.id === menteeParam) ?? null;
-
-  // Who already has which roadmap item, so the picker can mark them.
-  const given: Record<string, string[]> = {};
-  if (fromRoadmap) {
-    const rows = await db
-      .select({ ref: task.roadmapItem, menteeId: assignment.menteeId })
-      .from(assignment)
-      .innerJoin(task, eq(task.id, assignment.taskId))
-      .where(and(eq(task.clanId, viewer.clan.id), isNotNull(task.roadmapItem)));
-    for (const r of rows) (given[r.ref as string] ??= []).push(r.menteeId);
-  }
-
-  const assigned = fromRoadmap
-    ? (
-        await db
-          .select({ ref: task.roadmapItem })
-          .from(task)
-          .where(and(eq(task.clanId, viewer.clan.id), eq(task.audience, "clan"), isNotNull(task.roadmapItem)))
-      ).map((r) => r.ref as string)
-    : [];
 
   const tab = (active: boolean) =>
     cn(
@@ -74,7 +52,7 @@ export default async function Page({ searchParams }: PageProps<"/tasks/new">) {
         </Link>
       </nav>
       {fromRoadmap ? (
-        <RoadmapPicker clanId={viewer.clan.id} roadmaps={await getRoadmaps()} mentees={mentees} assigned={assigned} given={given} presetMenteeId={preset?.id} />
+        <RoadmapPicker clanId={viewer.clan.id} roadmaps={roadmaps} mentees={mentees} assigned={assigned} given={given} presetMenteeId={preset?.id} />
       ) : (
         <TaskForm clanId={viewer.clan.id} mentees={mentees} presetMenteeId={preset?.id} />
       )}

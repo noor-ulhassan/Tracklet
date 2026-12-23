@@ -58,19 +58,17 @@ async function getNotificationsUncached(userId: string, limit = 30) {
 
 /** Everything needed to show one assignment: task, mentee, daily log, timeline. */
 export async function getAssignmentDetail(assignmentId: string) {
-  const [row] = await db
-    .select({
-      assignment,
-      task,
-      mentee: { id: user.id, name: user.name, email: user.email, image: user.image, github: user.github },
-    })
-    .from(assignment)
-    .innerJoin(task, eq(task.id, assignment.taskId))
-    .innerJoin(user, eq(user.id, assignment.menteeId))
-    .where(eq(assignment.id, assignmentId));
-  if (!row) return null;
-
-  const [logs, timeline] = await Promise.all([
+  const [[row], logs, timeline] = await Promise.all([
+    db
+      .select({
+        assignment,
+        task,
+        mentee: { id: user.id, name: user.name, email: user.email, image: user.image, github: user.github },
+      })
+      .from(assignment)
+      .innerJoin(task, eq(task.id, assignment.taskId))
+      .innerJoin(user, eq(user.id, assignment.menteeId))
+      .where(eq(assignment.id, assignmentId)),
     db.select().from(progressLog).where(eq(progressLog.assignmentId, assignmentId)).orderBy(desc(progressLog.day)),
     db
       .select({
@@ -87,6 +85,7 @@ export async function getAssignmentDetail(assignmentId: string) {
       .where(eq(activity.assignmentId, assignmentId))
       .orderBy(asc(activity.createdAt)),
   ]);
+  if (!row) return null;
   return { ...row, logs, timeline };
 }
 export type AssignmentDetail = NonNullable<Awaited<ReturnType<typeof getAssignmentDetail>>>;

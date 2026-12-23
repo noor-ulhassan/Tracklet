@@ -63,17 +63,20 @@ export async function MenteeRecord({
   show?: string;
 }) {
   const clanId = viewer.clan.id;
-  const record = await getMenteeRecord(clanId, userId);
+  const [record, allWork, allHistory, roadmaps] = await Promise.all([
+    getMenteeRecord(clanId, userId),
+    getMenteeWork(clanId, userId),
+    getAttendanceHistory(clanId, userId),
+    getRoadmaps(),
+  ]);
   if (!record) notFound();
   const { user: person, membership, notes, recentLogs } = record;
   const isMentee = membership.role === "mentee";
   const firstName = person.name.split(" ")[0];
-
-  const [work, history] = isMentee
-    ? await Promise.all([getMenteeWork(clanId, userId), getAttendanceHistory(clanId, userId)])
-    : [[], []];
+  const work = isMentee ? allWork : [];
+  const history = isMentee ? allHistory : [];
   const s = summarize(work);
-  const roadmapProgress = (await getRoadmaps()).map((r) => {
+  const roadmapProgress = roadmaps.map((r) => {
     const items = work.filter((w) => w.roadmapItem?.startsWith(`${r.id}/`));
     return { id: r.id, title: r.title, total: items.length, done: items.filter((w) => w.bucket === "done").length, items };
   }).filter((r) => r.total > 0);
