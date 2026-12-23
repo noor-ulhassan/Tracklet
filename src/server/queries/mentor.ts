@@ -231,6 +231,16 @@ export async function getTaskOverview(taskId: string) {
   return { task: row, assignments };
 }
 
+/** How many submissions are waiting, for the badge in the sidebar. */
+export async function countWaiting(clanId: string) {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)`.mapWith(Number) })
+    .from(assignment)
+    .innerJoin(task, eq(task.id, assignment.taskId))
+    .where(and(eq(task.clanId, clanId), eq(assignment.status, "submitted")));
+  return row?.n ?? 0;
+}
+
 /** Submitted work waiting on a mentor, oldest first so nobody waits forever. */
 async function getReviewQueueUncached(clanId: string) {
   return db

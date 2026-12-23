@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, exists, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { clan, membership, user, type Clan, type ClanRole, type User } from "@/db/schema";
 import { auth } from "@/lib/auth";
@@ -33,35 +33,28 @@ export type ClanAccess = Pick<Clan, "id" | "name" | "slug" | "track"> & {
   viaAdmin: boolean;
 };
 
-const ownedClans = cache(async (userId: string) =>
-  db
+/**
+ * Every clan someone can open, with the role they hold in it: the ones they belong to first,
+ * then, for workspace admins, all the others. Archived clans are left out.
+ */
+export const getClanAccess = cache(async (userId: string): Promise<ClanAccess[]> => {
+  const rows = await db
     .select({ id: clan.id, name: clan.name, slug: clan.slug, track: clan.track, role: membership.role })
-    .from(membership)
-    .innerJoin(clan, eq(clan.id, membership.clanId))
-    .where(and(eq(membership.userId, userId), isNull(clan.archivedAt)))
-    .orderBy(asc(clan.name)),
-);
-
-/** Every clan the user can open, with the role they hold in it. */
-export const getClanAccess = cache(async (userId: string, isAdmin: boolean): Promise<ClanAccess[]> => {
-  const owned = await ownedClans(userId);
-  return withAdminClans(owned, isAdmin);
+    .from(clan)
+    .leftJoin(membership, and(eq(membership.clanId, clan.id), eq(membership.userId, userId)))
+    .where(
+      and(
+        isNull(clan.archivedAt),
+        or(
+          isNotNull(membership.id),
+          exists(db.select({ id: user.id }).from(user).where(and(eq(user.id, userId), eq(user.role, "admin")))),
+        ),
+      ),
+    )
+    .orderBy(asc(clan.name));
+  const access = rows.map((c) => ({ ...c, role: c.role ?? ("mentor" as const), viaAdmin: c.role === null }));
+  return [...access.filter((c) => !c.viaAdmin), ...access.filter((c) => c.viaAdmin)];
 });
-
-async function withAdminClans(owned: Awaited<ReturnType<typeof ownedClans>>, isAdmin: boolean): Promise<ClanAccess[]> {
-  const result: ClanAccess[] = owned.map((c) => ({ ...c, viaAdmin: false }));
-  if (isAdmin) {
-    const all = await db
-      .select({ id: clan.id, name: clan.name, slug: clan.slug, track: clan.track })
-      .from(clan)
-      .where(isNull(clan.archivedAt))
-      .orderBy(asc(clan.name));
-    for (const c of all) {
-      if (!result.some((r) => r.id === c.id)) result.push({ ...c, role: "mentor", viaAdmin: true });
-    }
-  }
-  return result;
-}
 
 export type Viewer = {
   user: User;
@@ -74,11 +67,10 @@ export type Viewer = {
 export const getViewer = cache(async (): Promise<Viewer> => {
   const id = await getSessionUserId();
   if (!id) redirect("/login");
-  // The user row and their memberships don't depend on each other, so fetch them together.
-  const [current, owned, cookieStore] = await Promise.all([getCurrentUser(), ownedClans(id), cookies()]);
+  // The user row and their clans don't depend on each other, so fetch them together.
+  const [current, clans, cookieStore] = await Promise.all([getCurrentUser(), getClanAccess(id), cookies()]);
   if (!current) redirect("/login");
   const isAdmin = current.role === "admin";
-  const clans = await withAdminClans(owned, isAdmin);
   const wanted = cookieStore.get(ACTIVE_CLAN_COOKIE)?.value;
   const active = clans.find((c) => c.id === wanted) ?? clans[0] ?? null;
   return { user: current, isAdmin, clans, clan: active };
@@ -120,8 +112,8 @@ export async function assertSignedIn(): Promise<User> {
 
 /** Resolves the caller's role in a clan, or throws. Admins count as mentors. */
 export async function assertClanRole(clanId: string, allowed: ClanRole[] = ["mentor", "mentee"]) {
-  const current = await assertSignedIn();
-  const clans = await getClanAccess(current.id, current.role === "admin");
+  const id = await getSessionUserId();
+  const [current, clans] = await Promise.all([assertSignedIn(), id ? getClanAccess(id) : []]);
   const access = clans.find((c) => c.id === clanId);
   if (!access || !allowed.includes(access.role)) {
     throw new ForbiddenError(

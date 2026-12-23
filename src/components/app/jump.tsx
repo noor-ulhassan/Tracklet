@@ -10,7 +10,7 @@ import { navigate } from "@/components/app/nav-progress";
 type Item = { label: string; hint?: string; href: string; group: string };
 
 /** Search box that jumps to a page, mentee or task. Opens with Ctrl+K or the sidebar button. */
-export function Jump({ pages, open, onOpenChange }: { pages: { label: string; href: string }[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function Jump({ pages, canSearchPeople, open, onOpenChange }: { pages: { label: string; href: string }[]; canSearchPeople: boolean; open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState<Item[] | null>(null);
@@ -88,7 +88,7 @@ export function Jump({ pages, open, onOpenChange }: { pages: { label: string; hr
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Search mentees, tasks and pages"
+            placeholder={canSearchPeople ? "Search mentees, tasks and pages" : "Search your tasks and pages"}
             aria-label="Search"
             className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />

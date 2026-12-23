@@ -78,8 +78,8 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,
-    // Skips a database lookup on most page loads.
-    cookieCache: { enabled: true, maxAge: 5 * 60 },
+    // Skips a database lookup on most page loads. The app renews it while it is open.
+    cookieCache: { enabled: true, maxAge: 15 * 60 },
   },
   databaseHooks: {
     session: {

@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -25,13 +26,15 @@ async function rememberClan(clanId: string) {
 }
 
 export async function switchClan(clanId: string) {
-  return run(async () => {
+  const result = await run(async () => {
     const current = await assertSignedIn();
-    const clans = await getClanAccess(current.id, current.role === "admin");
+    const clans = await getClanAccess(current.id);
     if (!clans.some((c) => c.id === clanId)) throw new UserError("You're not in that clan.");
     await rememberClan(clanId);
     return null;
   });
+  if (!result.ok) return result;
+  redirect("/home");
 }
 
 function slugify(name: string) {

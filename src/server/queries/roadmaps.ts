@@ -1,5 +1,4 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -107,11 +106,19 @@ async function load() {
   ]);
 }
 
-export const ROADMAPS_TAG = "roadmaps";
+/** Changes whenever a step is added, edited or deleted, or the document's version moves on. */
+async function readStamp() {
+  const [row] = await db
+    .select({
+      steps: sql<number>`count(*)`.mapWith(Number),
+      latest: sql<string | null>`max(${roadmapItem.updatedAt})::text`,
+      version: sql<string | null>`(select ${appSetting.value} from ${appSetting} where ${appSetting.key} = ${VERSION_KEY})`,
+    })
+    .from(roadmapItem);
+  return { version: Number(row?.version ?? 0), key: `${row?.version}:${row?.steps}:${row?.latest}` };
+}
 
 async function readRoadmaps(): Promise<Roadmap[]> {
-  const [version] = await db.select({ value: appSetting.value }).from(appSetting).where(eq(appSetting.key, VERSION_KEY));
-  if (Number(version?.value ?? 0) < ROADMAPS_VERSION) await syncDefaults();
   const [roadmaps, items] = await load();
   return roadmaps.map((r) => ({
     id: r.id,
@@ -135,10 +142,24 @@ async function readRoadmaps(): Promise<Roadmap[]> {
   }));
 }
 
+let kept: { key: string; roadmaps: Promise<Roadmap[]> } | null = null;
+
 /**
- * Every roadmap with its steps in order. Roadmaps change rarely, so they are kept in the
- * server cache and cleared whenever a step is added, edited or deleted.
+ * Every roadmap with its steps in order. They change rarely, so the server keeps them in memory
+ * and only checks, with one small query, that nothing has changed since.
  */
-export const getRoadmaps = cache(
-  unstable_cache(readRoadmaps, ["roadmaps-v2"], { tags: [ROADMAPS_TAG], revalidate: 3600 }),
-);
+export const getRoadmaps = cache(async (): Promise<Roadmap[]> => {
+  let stamp = await readStamp();
+  if (stamp.version < ROADMAPS_VERSION) {
+    await syncDefaults();
+    stamp = await readStamp();
+  }
+  if (kept?.key !== stamp.key) {
+    const next = { key: stamp.key, roadmaps: readRoadmaps() };
+    kept = next;
+    next.roadmaps.catch(() => {
+      if (kept === next) kept = null;
+    });
+  }
+  return kept!.roadmaps;
+});

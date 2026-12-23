@@ -1,8 +1,8 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { Suspense, use, useEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import {
   Bell,
   CalendarCheck,
@@ -25,7 +25,7 @@ import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/app/bits";
 import { Jump } from "@/components/app/jump";
-import { NavProgress } from "@/components/app/nav-progress";
+import { NavProgress, startNavProgress } from "@/components/app/nav-progress";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -42,7 +42,6 @@ import { timeAgo } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { switchClan } from "@/server/actions/clans";
 import { markNotificationsRead } from "@/server/actions/community";
-import { navigate } from "@/components/app/nav-progress";
 
 export type NavKey =
   | "home"
@@ -69,7 +68,10 @@ const ICONS: Record<NavKey, LucideIcon> = {
   settings: Settings,
 };
 
-export type NavItem = { key: NavKey; href: string; label: string; count?: number };
+export type NavItem = { key: NavKey; href: string; label: string };
+/** Arrives after the page starts: submissions waiting, and a line like "Mentor, 2 to review". */
+export type ShellStatus = { reviews: number; line: string | null };
+type Notice = { id: string; title: string; body: string | null; href: string | null; readAt: string | null; createdAt: string };
 
 export type ShellProps = {
   appName: string;
@@ -77,11 +79,10 @@ export type ShellProps = {
   user: { name: string; email: string; image: string | null };
   clans: { id: string; name: string; track: string | null; role: "mentor" | "mentee"; viaAdmin: boolean }[];
   activeClanId: string | null;
-  /** One line under the clan name: "Mentee · On track", "Mentor · 2 to review". */
-  clanLine: string | null;
+  status: Promise<ShellStatus>;
   nav: NavItem[];
   footerNav: NavItem[];
-  notifications: { id: string; title: string; body: string | null; href: string | null; readAt: string | null; createdAt: string }[];
+  notifications: Promise<Notice[]>;
   isAdmin: boolean;
   children: ReactNode;
 };
@@ -89,11 +90,12 @@ export type ShellProps = {
 export function AppShell(props: ShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
+  useFreshSession();
   const pages = [...props.nav, ...props.footerNav].map((n) => ({ label: n.label, href: n.href }));
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[268px_minmax(0,1fr)]">
       <NavProgress />
-      <Jump pages={pages} open={jumpOpen} onOpenChange={setJumpOpen} />
+      <Jump pages={pages} canSearchPeople={props.nav.some((n) => n.key === "reviews")} open={jumpOpen} onOpenChange={setJumpOpen} />
       <aside className="sticky top-0 hidden h-dvh border-r bg-sidebar lg:block">
         <SidebarBody {...props} onSearch={() => setJumpOpen(true)} />
       </aside>
@@ -120,10 +122,32 @@ export function AppShell(props: ShellProps) {
       </Sheet>
 
       <main className="min-w-0 px-4 py-6 sm:px-8 lg:px-10 lg:py-9">
-        <div className="mx-auto w-full max-w-[1120px]">{props.children}</div>
+        {/* Keyed by clan, so nothing typed or loaded for one clan carries over to another. */}
+        <div key={props.activeClanId} className="mx-auto w-full max-w-[1120px]">{props.children}</div>
       </main>
     </div>
   );
+}
+
+/** Renews the short-lived session cookie while the app is open, so pages skip looking the session up. */
+function useFreshSession() {
+  useEffect(() => {
+    const KEY = "tracklet:session-renewed";
+    const renew = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 8 * 60_000) return;
+      sessionStorage.setItem(KEY, String(Date.now()));
+      void fetch("/api/auth/get-session").catch(() => sessionStorage.removeItem(KEY));
+    };
+    const first = setTimeout(renew, 3000);
+    const timer = setInterval(renew, 60_000);
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, []);
 }
 
 function Brand({ appName, orgName, compact }: { appName: string; orgName: string; compact?: boolean }) {
@@ -181,7 +205,7 @@ function SidebarBody(props: ShellProps & { onNavigate?: () => void; onSearch: ()
 
       <nav className="mt-4 flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Main">
         {props.nav.map((item) => (
-          <NavLink key={item.key} item={item} active={isActive(item.href)} onNavigate={props.onNavigate} />
+          <NavLink key={item.key} item={item} active={isActive(item.href)} onNavigate={props.onNavigate} status={item.key === "reviews" ? props.status : undefined} />
         ))}
       </nav>
 
@@ -195,7 +219,7 @@ function SidebarBody(props: ShellProps & { onNavigate?: () => void; onSearch: ()
   );
 }
 
-function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
+function NavLink({ item, active, onNavigate, status }: { item: NavItem; active: boolean; onNavigate?: () => void; status?: Promise<ShellStatus> }) {
   const Icon = ICONS[item.key];
   return (
     <Link
@@ -209,18 +233,33 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
     >
       <NavIcon icon={Icon} active={active} />
       <span className="flex-1 truncate">{item.label}</span>
-      {item.count ? (
-        <span
-          className={cn(
-            "min-w-5 rounded-full px-1.5 text-center text-xs font-semibold tabular",
-            active ? "bg-white/20 text-white" : "bg-iris text-iris-ink",
-          )}
-        >
-          {item.count}
-        </span>
+      {status ? (
+        <Suspense fallback={null}>
+          <ReviewCount status={status} active={active} />
+        </Suspense>
       ) : null}
     </Link>
   );
+}
+
+function ReviewCount({ status, active }: { status: Promise<ShellStatus>; active: boolean }) {
+  const { reviews } = use(status);
+  if (!reviews) return null;
+  return (
+    <span
+      className={cn(
+        "min-w-5 rounded-full px-1.5 text-center text-xs font-semibold tabular",
+        active ? "bg-white/20 text-white" : "bg-iris text-iris-ink",
+      )}
+    >
+      {reviews}
+      <span className="sr-only"> to review</span>
+    </span>
+  );
+}
+
+function StatusLine({ status, track }: { status: Promise<ShellStatus>; track: string | null }) {
+  return use(status).line ?? track;
 }
 
 /** Swaps the icon for a spinner while that link's page loads, so the click is acknowledged at once. */
@@ -233,8 +272,8 @@ function NavIcon({ icon: Icon, active }: { icon: (typeof ICONS)[NavKey]; active:
   );
 }
 
-function ClanSwitcher({ clans, activeClanId, clanLine, isAdmin }: ShellProps) {
-  const router = useRouter();
+function ClanSwitcher({ clans, activeClanId, status, isAdmin }: ShellProps) {
+  const [switching, startSwitch] = useTransition();
   const active = clans.find((c) => c.id === activeClanId);
 
   if (!active) {
@@ -251,23 +290,35 @@ function ClanSwitcher({ clans, activeClanId, clanLine, isAdmin }: ShellProps) {
     );
   }
 
-  async function choose(id: string) {
+  function choose(id: string) {
     if (id === activeClanId) return;
-    const result = await switchClan(id);
-    if (!result.ok) return toast.error(result.error);
-    navigate(router, "/home");
-    router.refresh();
+    // On success the action itself opens the new clan's home.
+    startSwitch(async () => {
+      const result = await switchClan(id);
+      if (result && !result.ok) toast.error(result.error);
+    });
   }
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted aria-expanded:bg-muted">
+      <DropdownMenuTrigger disabled={switching} aria-busy={switching} className="flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted aria-expanded:bg-muted">
         <Avatar name={active.name} size="lg" className="rounded-[10px]" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[0.94rem] font-medium text-ink">{active.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{clanLine ?? active.track}</span>
+          <span className="block truncate text-xs text-muted-foreground">{switching ? (
+              "Switching clan"
+            ) : (
+              <Suspense fallback={active.role === "mentor" ? "Mentor" : "Mentee"}>
+                <StatusLine status={status} track={active.track} />
+              </Suspense>
+            )}
+          </span>
         </span>
-        <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+        {switching ? (
+          <Loader2 className="size-4 shrink-0 animate-spin text-pine" />
+        ) : (
+          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-60">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Your clans</DropdownMenuLabel>
@@ -297,11 +348,12 @@ function ClanSwitcher({ clans, activeClanId, clanLine, isAdmin }: ShellProps) {
 }
 
 function UserMenu({ user }: { user: ShellProps["user"] }) {
-  const router = useRouter();
   async function signOut() {
+    startNavProgress();
     await authClient.signOut();
-    navigate(router, "/login");
-    router.refresh();
+    // A full load, so nothing from this account stays in the browser for the next person.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
   }
   return (
     <DropdownMenu>
@@ -327,15 +379,35 @@ function UserMenu({ user }: { user: ShellProps["user"] }) {
   );
 }
 
-function Notifications({ items }: { items: ShellProps["notifications"] }) {
-  const router = useRouter();
+function Notifications({ items }: { items: Promise<Notice[]> }) {
+  return (
+    <Suspense
+      fallback={
+        <Button variant="ghost" size="icon" disabled aria-label="Loading notifications">
+          <Bell className="size-[18px]" />
+        </Button>
+      }
+    >
+      <NotificationList items={items} />
+    </Suspense>
+  );
+}
+
+function NotificationList({ items: loaded }: { items: Promise<Notice[]> }) {
   const [open, setOpen] = useState(false);
+  const [, startReading] = useTransition();
+  const [items, markRead] = useOptimistic(use(loaded), (all: Notice[], at: string) =>
+    all.map((n) => (n.readAt ? n : { ...n, readAt: at })),
+  );
   const unread = items.filter((n) => !n.readAt).length;
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (!next && unread > 0) {
-      void markNotificationsRead().then(() => router.refresh());
+      startReading(async () => {
+        markRead(new Date().toISOString());
+        await markNotificationsRead();
+      });
     }
   }
 

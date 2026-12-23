@@ -1,21 +1,19 @@
 "use server";
 
 import { and, eq, max } from "drizzle-orm";
-import { updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { roadmap, roadmapItem } from "@/db/schema";
 import { newId } from "@/lib/id";
 import { run, UserError, zId } from "@/server/action-utils";
 import { dayRange, roadmapStepFields } from "@/server/roadmap-schema";
-import { ROADMAPS_TAG } from "@/server/queries/roadmaps";
 import { assertSignedIn, ForbiddenError, getClanAccess } from "@/server/session";
 
 /** Roadmaps are shared by every clan, so any mentor or admin can shape them. */
 async function assertCanEditRoadmaps() {
   const user = await assertSignedIn();
   if (user.role === "admin") return user;
-  const clans = await getClanAccess(user.id, false);
+  const clans = await getClanAccess(user.id);
   if (!clans.some((c) => c.role === "mentor")) throw new ForbiddenError("Only mentors can change roadmaps.");
   return user;
 }
@@ -65,7 +63,6 @@ export async function saveRoadmapStep(input: RoadmapStepInput) {
           .where(and(eq(roadmapItem.roadmapId, data.roadmapId), eq(roadmapItem.id, data.itemId)))
           .returning({ id: roadmapItem.id });
         if (updated.length === 0) throw new UserError("That step was deleted. Reload the page.");
-        updateTag(ROADMAPS_TAG);
         return { id: data.itemId };
       }
 
@@ -75,7 +72,6 @@ export async function saveRoadmapStep(input: RoadmapStepInput) {
         .where(eq(roadmapItem.roadmapId, data.roadmapId));
       const id = `${slug(data.title)}-${newId(5).toLowerCase()}`;
       await db.insert(roadmapItem).values({ roadmapId: data.roadmapId, id, position: (last ?? -1) + 1, ...values });
-      updateTag(ROADMAPS_TAG);
       return { id };
     },
     input.itemId ? "Step saved" : "Step added",
@@ -92,7 +88,6 @@ export async function deleteRoadmapStep(roadmapId: string, itemId: string) {
       .where(and(eq(roadmapItem.roadmapId, ids.roadmapId), eq(roadmapItem.id, ids.itemId)))
       .returning({ id: roadmapItem.id });
     if (removed.length === 0) throw new UserError("That step was already deleted.");
-    updateTag(ROADMAPS_TAG);
     return null;
   }, "Step deleted");
 }
